@@ -14,7 +14,7 @@ function goTitle() {
   nextKick(); setMode('title');
 }
 function startMode(game) {
-  if (game === 'net') return openLobby();
+  if (game === 'net') { net.dt = S.menu === 'dt'; return openLobby(); }
   if (game === 'dt') return openDt();
   Object.assign(S, { game, turn: 'me', score: 0, goals: 0, lives: LIVES, streak: 0, newBest: false, shots: 0, parts: [], cup: null, free: null });
   S.wkey = null; S.saves = 0; S.gkTeam = null; // partida nueva, clima nuevo
@@ -92,15 +92,22 @@ function finishRival(b, v) { // resultado del tiro rival, visto desde nuestro la
   return { title: goal ? '¡GOL RIVAL!' : S.res.held ? '¡ATRAPADA!' : { wall: '¡BLOQUEADO!', save: '¡ATAJADA!', post: '¡AL PALO!', out: '¡LA FALLÓ!' }[t], sub: extra || S.kicker.name, col: goal ? CORAL : '#4fd1c5' };
 }
 
+// ---------- Menú de inicio: primero el modo, después cómo jugarlo ----------
+const MENUS = { dt: 'DIRECTOR TÉCNICO', tiro: 'TIRO LIBRE' }, menuTop = () => Math.round(H * 0.485);
+function titleButtons() {
+  const y = menuTop(), go = id => () => { S.menu = id; }, b = (x, dy, w, h, label, sub, col, act, size = 2) => ({ x, y: y + dy, w, h, label, sub, col, size, act }), play = id => () => startMode(id);
+  if (S.menu === 'dt') return [b(38, 6, 140, 34, 'CARRERA', 'DIRIGE UN CLUB EN SU LIGA', GOLD, play('dt')), b(38, 46, 140, 34, 'EN RED', '2 JUGADORES', '#7ef0a8', play('net')), b(38, 90, 140, 19, 'VOLVER', '', '#8a7f9c', go(''))];
+  if (S.menu === 'tiro') return [
+    b(38, 0, 68, 29, 'PAÍSES', 'TORNEO', GOLD, play('cup')), b(110, 0, 68, 29, 'CLUBES', 'TORNEO', GOLD, play('clubs')), b(38, 34, 68, 29, 'RETO', '3 FALLOS', CORAL, play('reto')), b(110, 34, 68, 29, 'LIBRE', 'SIN PRESIÓN', '#4fd1c5', play('free')),
+    b(38, 68, 68, 29, 'PORTERO', 'PRIMERA PERSONA', '#7ef0a8', play('gk')), b(110, 68, 68, 29, 'EN RED', '2 JUGADORES', '#7ef0a8', play('net')), b(38, 103, 140, 19, 'CARGAR PARTIDA', '', '#b98af0', () => openSlots(false)), b(38, 128, 140, 19, 'VOLVER', '', '#8a7f9c', go(''))];
+  return [b(6, 4, 204, 46, MENUS.dt, 'TU CLUB, TU TÁCTICA Y TUS FICHAJES', GOLD, go('dt'), 3), b(6, 60, 204, 46, MENUS.tiro, 'PATEA, ATAJA Y GANA TORNEOS', '#4fd1c5', go('tiro'), 3)];
+}
+
 // ---------- Botones (el mismo rectángulo sirve para dibujar y para tocar) ----------
 function buttons() {
   const list = [];
   if (S.mode === 'title') {
-    const y = Math.round(H * 0.485);
-    [['PAÍSES', 'TORNEO', 'cup', GOLD, 0, 38, 68], ['CLUBES', 'TORNEO', 'clubs', GOLD, 0, 110, 68], ['RETO', '3 FALLOS', 'reto', CORAL, 1, 38, 68], ['LIBRE', 'SIN PRESIÓN', 'free', '#4fd1c5', 1, 110, 68], ['PORTERO', 'PRIMERA PERSONA', 'gk', '#7ef0a8', 2, 38, 68], ['EN RED', '2 JUGADORES', 'net', '#7ef0a8', 2, 110, 68]]
-      .forEach(([label, sub, id, col, row, x, w]) => list.push({ x, y: y + row * 34, w, h: 29, label, sub, col, size: 2, act: () => startMode(id) }));
-    list.push({ x: 38, y: y + 102, w: 140, h: 29, label: 'DIRECTOR TÉCNICO', sub: 'DIRIGE UN CLUB EN SU LIGA', col: '#ffb27a', size: 2, act: () => startMode('dt') });
-    list.push({ x: 38, y: y + 137, w: 140, h: 19, label: 'CARGAR PARTIDA', col: '#b98af0', size: 2, act: () => openSlots(false) });
+    list.push(...titleButtons());
     return centered(list);
   }
   if (isDt()) return [...dtButtons(), { x: W - 44, y: 3, w: 18, h: 19, icon: 'home', act: goTitle }];
@@ -150,7 +157,7 @@ function drawButtons() {
     }
     px(INK, b.x - 1, b.y - 1, b.w + 2, b.h + 3); px(tint(b.col, 0.6), b.x, b.y, b.w, b.h + 1); px(b.col, b.x, b.y, b.w, b.h - 2); px(tint(b.col, 1.25), b.x, b.y, b.w, 1);
     const cx = b.x + b.w / 2;
-    if (b.sub) { text(b.label, cx, b.y + 5, 2, INK, 'c', null); text(b.sub, cx, b.y + 19, 1, INK, 'c', null); }
+    if (b.sub) { const t = b.y + Math.floor((b.h - 9 - 5 * b.size - 10) / 2) + 5; text(b.label, cx, t, b.size, INK, 'c', null); text(b.sub, cx, t + 5 * b.size + 4, 1, INK, 'c', null); }
     else text(b.label, cx, b.y + Math.round((b.h - 2 - 5 * b.size) / 2) + 1, b.size, INK, 'c', null);
   }
 }

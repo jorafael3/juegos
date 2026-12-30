@@ -147,9 +147,9 @@ function drawNetKeeper() { // el portero del rival, visto por quien patea
 const netAddress = () => ((/^(localhost|127\.|\[)/.test(location.hostname) ? net.ip || 'IP DE ESTA PC' : location.hostname) + (location.port ? ':' + location.port : '') + location.pathname.replace(/\/(index\.html)?$/, '')).toUpperCase();
 function lobbyButtons() {
   if (net.id) return [{ x: 58, y: 250, w: 100, h: 24, label: 'CANCELAR', col: CORAL, size: 2, act: () => { netLeave(); openLobby(); } }];
-  const kind = (x, label, on) => ({ x, y: 80, w: 91, h: 17, label, col: net.dt === on ? GOLD : '#8a7f9c', size: 1, act: () => { net.dt = on; net.note = ''; } });
+  const kind = (x, label, on) => ({ x, y: 80, w: 91, h: 17, label, col: net.dt === on ? GOLD : '#8a7f9c', size: 1, act: () => { net.dt = on; S.menu = on ? 'dt' : 'tiro'; net.note = ''; } });
   return [
-    kind(16, 'TIROS LIBRES', false), kind(109, 'DIRECTOR TÉCNICO', true),
+    kind(16, 'TIRO LIBRE', false), kind(109, 'DIRECTOR TÉCNICO', true),
     ...(net.dt ? [{ x: 16, y: 102, w: 184, h: 20, label: 'CAMBIAR CLUB', col: '#4fd1c5', size: 2, act: () => netPick(true) }]
       : [{ x: 16, y: 102, w: 88, h: 20, label: 'PAÍS', col: '#4fd1c5', size: 2, act: () => netPick(false) }, { x: 112, y: 102, w: 88, h: 20, label: 'CLUB', col: '#4fd1c5', size: 2, act: () => netPick(true) }]),
     { x: 16, y: 128, w: 184, h: 26, label: 'CREAR SALA', col: GOLD, size: 2, act: () => netOpen({ a: 'create', team: netTeam().name, kind: net.dt ? 'dt' : 'tiros' }) },
@@ -163,10 +163,10 @@ function drawLobby() {
   if (net.id) {
     text('ESPERANDO RIVAL' + '.'.repeat(Math.floor(S.time * 2) % 4), W / 2 - textWidth('ESPERANDO RIVAL', 2) / 2, 110, 2, CREAM);
     text('EN LA OTRA PC, CON LA MISMA RED, ABRE:', W / 2, 146, 1, '#c9bfe0', 'c', null); const a = netAddress(); px(INK, 6, 160, 204, 24); text(a, W / 2, textWidth(a, 2) > 196 ? 170 : 167, textWidth(a, 2) > 196 ? 1 : 2, '#7ef0a8', 'c', null);
-    text(net.dt ? 'LUEGO: EN RED, DIRECTOR TÉCNICO Y TU SALA' : 'LUEGO TOCA EN RED Y ELIGE TU SALA', W / 2, 196, 1, '#c9bfe0', 'c', null);
+    text('LUEGO: ' + MENUS[net.dt ? 'dt' : 'tiro'] + ', EN RED Y TU SALA', W / 2, 196, 1, '#c9bfe0', 'c', null);
   } else {
     text('SALAS ABIERTAS', 16, 163, 1, GOLD, 'l', null); const other = net.rooms.length - net.rooms.filter(r => (r.kind === 'dt') === net.dt).length;
-    if (!netRooms().length) text(other ? 'HAY SALAS DE ' + (net.dt ? 'TIROS LIBRES' : 'DIRECTOR TÉCNICO') : 'TODAVÍA NO HAY. CREA UNA O ESPERA AQUÍ', W / 2, 182, 1, other ? '#7ef0a8' : '#8a7f9c', 'c', null);
+    if (!netRooms().length) text(other ? 'HAY SALAS DE ' + (net.dt ? 'TIRO LIBRE' : 'DIRECTOR TÉCNICO') : 'TODAVÍA NO HAY. CREA UNA O ESPERA AQUÍ', W / 2, 182, 1, other ? '#7ef0a8' : '#8a7f9c', 'c', null);
     netRooms().forEach((r, i) => { const y = 174 + i * 25, t = ALL_TEAMS.find(q => q.name === r.team); px(INK, 15, y - 1, 186, 24); px('#5a4468', 16, y, 184, 22); if (t) { drawFlag(t.flag, 21, y + 6, 14, 10); text(t.name, 42, y + 6, textWidth(t.name, 2) > 112 ? 1 : 2, CREAM, 'l', null); } text('ENTRAR', 195, y + 8, 1, GOLD, 'r', null); });
   }
   text(net.note, W / 2, H - 22, 1, CORAL, 'c', null);

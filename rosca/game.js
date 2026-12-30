@@ -1,5 +1,5 @@
 'use strict';
-/* ROSCA - tiros libres en pixel art. Todo (dibujos, fuente y sonidos) se genera por código.
+/* ROSCA - fútbol en pixel art. Todo (dibujos, fuente y sonidos) se genera por código.
    Mundo en metros: x lateral, y profundidad (0 = balón, D = línea de gol), z altura. */
 
 // ---------- Ajustes de juego ----------
@@ -202,7 +202,7 @@ function strokeToShot(sc, pts, now) {
 }
 
 // ---------- Estado ----------
-const S = { mode: 'title', time: 0, pt: 0, score: 0, goals: 0, lives: LIVES, streak: 0, best: +localStorage.getItem('rosca.best') || 0,
+const S = { mode: 'title', menu: '', time: 0, pt: 0, score: 0, goals: 0, lives: LIVES, streak: 0, best: +localStorage.getItem('rosca.best') || 0,
   sc: null, shot: null, res: null, ball: null, stroke: null, trail: [], msg: null, parts: [], shake: 0, cheer: 0, net: null, newBest: false, shots: 0,
   game: 'reto', turn: 'me', cup: null, free: null, saves: 0, bestGk: +localStorage.getItem('rosca.bestGk') || 0, cups: +localStorage.getItem('rosca.cups') || 0 };
 const rival = () => RIVALS[Math.floor(S.goals / GOALS_PER_RIVAL) % RIVALS.length];
@@ -546,9 +546,9 @@ function draw() {
   g.setTransform(1, 0, 0, 1, 0, 0);
   if (S.mode === 'title') {
     px('#1a132699', 0, 0, W, H); const y = H * 0.24;
-    text('ROSCA', W / 2 + 2, y + 3, 9, CORAL, 'c'); text('ROSCA', W / 2, y, 9, CREAM, 'c'); text('TIROS LIBRES', W / 2, y + 60, 3, GOLD, 'c');
+    text('ROSCA', W / 2 + 2, y + 3, 9, CORAL, 'c'); text('ROSCA', W / 2, y, 9, CREAM, 'c'); if (S.menu) text(MENUS[S.menu], W / 2, y + 60, 3, GOLD, 'c');
     const rec = [S.best && 'RÉCORD ' + S.best, S.bestGk && 'PORTERO ' + S.bestGk, S.cups && 'COPAS ' + S.cups].filter(Boolean).join('   ');
-    if (rec) text(rec, W / 2, Math.round(H * 0.485) + 163, 1, GOLD, 'c');
+    if (rec && S.menu === 'tiro') text(rec, W / 2, menuTop() + 158, 1, GOLD, 'c');
   } else {
     if (S.mode === 'replay') drawReplayOverlay(); else if (!STORY_MODES.includes(S.mode)) drawHud();
     if (S.mode === 'aim' && !S.stroke) {

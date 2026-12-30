@@ -3,7 +3,7 @@
    Cada pantalla son dos columnas de 216: en una PC se ven las dos; en el teléfono, una, y un botón cambia a la otra. */
 
 const isDt = () => !!DT[S.mode], dtWide = () => W >= 440;
-const dtX = i => S.mode === 'dtmatch' && dtWide() ? (i ? W - 220 : Math.floor((W - 440) / 2)) : dtWide() ? W / 2 - 220 + i * 224 : Math.floor((W - PANEL) / 2);
+const dtX = i => DT[S.mode].length < 2 ? Math.floor((W - PANEL) / 2) : S.mode === 'dtmatch' && dtWide() ? (i ? W - 220 : Math.floor((W - 440) / 2)) : dtWide() ? W / 2 - 220 + i * 224 : Math.floor((W - PANEL) / 2);
 const DIM = '#8a7f9c', SOFT = '#c9bfe0', MINT = '#7ef0a8', TEAL = '#4fd1c5', LILAC = '#b98af0', CARD = '#33264a', CARD2 = '#5a4468';
 const clubTeam = i => teamByName(dt.g.clubs[i].name), myClub = () => dt.g.clubs[dt.g.me];
 const T1 = (s, x, y, c = CREAM, a = 'l') => text(String(s), x, y, 1, c, a, null), T2 = (s, x, y, c = CREAM, a = 'l') => text(String(s), x, y, 2, c, a, null);
@@ -14,14 +14,8 @@ const enCol = v => v >= 80 ? MINT : v >= 62 ? GOLD : CORAL, qCol = v => v >= 82 
 const FORM_COL = { g: '#2f9a55', e: '#8a7f9c', p: '#c8402f' };
 
 // ---------- Entrada al modo ----------
-function openDt() {
-  Object.assign(dt, { g: dtLoad(), m: null, col: 0, pick: false, sel: -1, note: '', ask: '' });
-  if (!dt.g) { dt.pick = true; clubMode = true; region = 0; return setMode('select'); }
-  if (seasonOver(dt.g)) { closeSeason(dt.g); dtSave(); }
-  dtGo(dt.g.sum ? 'dtend' : 'dthub');
-}
-function dtChosen(team) { dt.pick = false; dt.g = newCareer(team); dt.g.news = ['BIENVENIDO, PROFE. REVISA EL PLANTEL ANTES DE DEBUTAR']; dtSave(); sfx.whistle(); dtGo('dthub'); }
-function dtGo(mode, col = 0) { Object.assign(dt, { say: null, col, sel: -1, note: '', ask: '' }); setMode(mode); }
+function dtChosen(team) { dt.pick = false; dt.g = newCareer(team, region); dt.g.news = ['BIENVENIDO, PROFE. REVISA EL PLANTEL ANTES DE DEBUTAR']; dtSave(); sfx.whistle(); dtGo('dthub'); }
+function dtGo(mode, col = 0) { if (mode === 'dthub' && dt.g && dt.g.fired) { mode = 'dtfired'; sfx.over(); } Object.assign(dt, { say: null, col, sel: -1, note: '', ask: '' }); setMode(mode); }
 
 // ---------- Oficina ----------
 function drawOffice() {
@@ -31,9 +25,9 @@ function drawOffice() {
   card(6, 58, 204, 58); T1(tie ? 'COPA: ' + CUP.names[g.cup.stage] : 'PRÓXIMO PARTIDO', 12, 63, GOLD);
   const home = f[0] === g.me, rv = home ? f[1] : f[0], r = g.clubs[rv], rp = t.findIndex(q => q.i === rv) + 1; T1(final ? 'CANCHA NEUTRAL' : home ? 'DE LOCAL' : 'DE VISITA', 204, 63, final ? GOLD : home ? MINT : CORAL, 'r');
   shieldAt(rv, 12, 74, 18); fit(r.name, 36, 75, 168); T1((g.round ? 'VA ' + rp + '. ' : '') + 'MEDIA ' + clubMedia(r) + ' - JUEGA ' + r.form, 36, 88, SOFT);
-  T1('SUELE JUGAR: ' + ['AL TOQUE', 'DIRECTO', 'DE CONTRA'][r.tac[2]], 36, 97, SOFT); T1({ 0: 'PRESIÓNALO ARRIBA Y SUFRIRÁ', 1: 'PRESIÓN BAJA PARA CORTARLE EL PASE LARGO', 2: 'NO TE LANCES: ESPERA TU ERROR' }[r.tac[2]], 12, 107, TEAL);
-  card(6, 122, 204, 42); T1('LA DIRECTIVA PIDE', 12, 127, GOLD); T1(goalText(g), 12, 136);
-  const ok = place <= g.goal; T1(g.round ? 'VAS ' + place + ' DE ' + g.clubs.length + (ok ? ': CUMPLIENDO' : ': HAY QUE MEJORAR') : 'EMPIEZA LA LIGA', 12, 152, !g.round ? SOFT : ok ? MINT : CORAL);
+  T1('SUELE JUGAR: ' + ['AL TOQUE', 'DIRECTO', 'DE CONTRA'][usual(r)], 36, 97, SOFT);
+  card(6, 122, 204, 42); T1('LA DIRECTIVA PIDE', 12, 127, GOLD); T1(trustText(g.coach.trust), 158, 127, trustCol(g.coach.trust), 'r'); trustBar(162, 127, 42); if (g.coach.ult) T1(ultText(g.coach.ult), 12, 143, CORAL); T1(goalText(g), 12, 135);
+  const ok = place <= g.goal; T1(g.round ? 'VAS ' + place + ' DE ' + g.clubs.length + (ok ? ': CUMPLIENDO' : ': HAY QUE MEJORAR') : 'EMPIEZA LA LIGA', 12, 153, !g.round ? SOFT : ok ? MINT : CORAL);
   (t[place - 1].form.slice(-5)).forEach((w, i) => { px(FORM_COL[w], 154 + i * 10, 149, 9, 9); T1(w, 158.5 + i * 10, 151, CREAM, 'c'); });
   const cash = g.mk.cash[g.me], per = forecast(g); card(6, 170, 204, 26); T1('CAJA ' + cashOf(cash), 12, 175, cash < 0 ? CORAL : GOLD); T1(signed(per) + ' POR FECHA', 204, 175, per < 0 ? CORAL : MINT, 'r'); T1('MERCADO ' + windowText(g), 12, 186, windowLeft(g) ? MINT : SOFT);
   let y = 202; const tired = c.xi.filter(id => id !== null && byId(c, id).en < 78).length, out = c.sq.filter(p => p.inj || p.sus);
@@ -45,6 +39,7 @@ function drawOffice() {
 }
 function officeButtons() {
   const y = H - 88; return [
+    { x: 11, y: 104, w: 194, h: 11, label: 'VER INFORME DEL RIVAL', col: TEAL, size: 1, act: openSpy },
     { x: 6, y, w: 135, h: 26, label: cupTie(dt.g) ? 'JUGAR COPA' : 'JUGAR FECHA', col: GOLD, size: 2, act: startDtMatch }, { x: 144, y, w: 66, h: 26, label: 'CLUB', col: dt.g.mk.cl.spon ? LILAC : MINT, size: 2, act: () => dtGo('dtclub') },
     { x: 6, y: y + 31, w: 66, h: 22, label: 'PLANTEL', col: TEAL, size: 2, act: () => dtGo('dtteam') }, { x: 75, y: y + 31, w: 66, h: 22, label: 'TÁCTICA', col: TEAL, size: 2, act: () => dtGo('dtteam', 1) },
     { x: 144, y: y + 31, w: 66, h: 22, label: 'MERCADO', col: dt.g.mk.offers.length ? MINT : LILAC, size: 2, act: () => openShop(dt.g.mk.offers.length ? 1 : 0) },
@@ -148,7 +143,7 @@ function beginMatch() {
   const g = dt.g, tie = g.net ? null : cupTie(g), m = dt.m = newMatch(g, tie ? [tie.h, tie.a] : myFixture(g)); if (tie) m.cup = g.cup.stage + 1; if (g.mk) { if (!g.mk.cl.spon) signDeal(g, 0); m.crowd = crowdNext(g); } m.mine = m.h === g.me ? 0 : 1; const kits = [clubTeam(m.h).kit, clubTeam(m.a).kit]; kits[1 - m.mine] = rivalKit(kits[1 - m.mine], kits[m.mine]);
   m.v = { kits, dots: [0, 1].map(() => Array(11).fill(null)), ball: { x: 0, y: 0.5, h: 0 }, from: null, acc: 0, dur: 0.6, paused: false, flash: 0, ev: null }; m.t.forEach((t, s) => { t.l = linesOf(t); for (let i = 0; i < 11; i++) m.v.dots[s][i] = spotNow(m, s, i); });
   m.had = m.s; m.t.forEach(t => { t.queue = []; }); Object.assign(dt, { panel: dtWide(), who: null, msg: '' });
-  if (m.crowd && m.crowd.n) m.v.tv = { lines: [{ s: 0, t: 'PÚBLICO: ' + people(m.crowd.n) + (m.crowd.fill > 0.995 ? ', ESTADIO LLENO' : ' DE ' + people(m.crowd.cap)) }], t: 4, subs: true }; dt.speed = dt.speed || 1; dtGo('dtmatch'); sfx.whistle(); m.ev.push({ k: 'start', min: 1, s: 0, name: '' });
+  if (m.crowd && m.crowd.n) m.v.tv = { lines: [{ s: 0, t: 'PÚBLICO: ' + people(m.crowd.n) + (m.crowd.fill > 0.995 ? ', ESTADIO LLENO' : ' DE ' + people(m.crowd.cap)) }], t: 4, subs: true }; if (m.hello) { m.v.tv = m.v.tv || { lines: [], t: 4, subs: true }; m.v.tv.lines.push({ s: 1 - m.mine, t: m.hello }); m.v.tv.t = 6; } dt.speed = dt.speed || 1; dtGo('dtmatch'); sfx.whistle(); m.ev.push({ k: 'start', min: 1, s: 0, name: '' });
 }
 // Cancha en coordenadas propias: x de -1 a 1 e y de 0 (tu arco, abajo) a 1. Tu equipo siempre ataca hacia arriba.
 const flip = (m, s, p) => s === m.mine ? { x: p.x, y: p.y } : { x: -p.x, y: 1 - p.y };
@@ -171,7 +166,7 @@ function stride(d, x, y) { // mueve un muñequito y guarda paso y mirada para di
 }
 function present(m, e, from) { // lo que se ve y se oye de una jugada ya resuelta
   const v = m.v, online = dt.g.net; v.acc = 0; v.from = from; v.ev = e; const far = Math.abs(flip(m, m.vis.s, m.vis).y - v.from.y); v.arc = far > 0.3 ? 14 : 3; v.dur = 0.4;
-  if (!online && minuteOf(m) >= 58 && [174, 210, 240].includes(m.tick)) m.help = true; // el rival hará sus cambios en la próxima pelota parada
+  if (!online && FOE.think.includes(m.tick)) m.help = true; // el rival hará sus cambios en la próxima pelota parada
   if (!e) return; if (['goal', 'save', 'post', 'out'].includes(e.k)) { v.dur = e.k === 'goal' ? 2.1 : 0.9; sfx.kick(); }
   if (e.k === 'goal') { v.flash = 2; S.cheer = 2; if (e.s === m.mine) sfx.goal(); else sfx.groan(); } if (e.k === 'post') sfx.post(); if (e.k === 'save' && e.big) sfx.thud();
   if (['yellow', 'red', 'injury', 'half', 'end'].includes(e.k)) { sfx.whistle(); v.dur = 1.1; }
@@ -214,7 +209,7 @@ function tell(e) { // relato corto
     case 'start': return 'RUEDA EL BALÓN'; case 'half': return 'ENTRETIEMPO'; case 'end': return 'FINAL';
     case 'goal': return '¡GOL DE ' + e.name + '! ' + e.score.join('-'); case 'save': return big + 'REMATA ' + e.name + ', TAPA ' + e.gk; case 'post': return '¡AL PALO! ' + e.name + ' CASI';
     case 'out': return big + e.name + ' REMATA AFUERA'; case 'yellow': return 'AMARILLA PARA ' + e.name; case 'red': return (e.second ? 'DOBLE AMARILLA: ' : '¡ROJA! ') + 'FUERA ' + e.name;
-    case 'injury': return 'SE LESIONA ' + e.name + (e.sub ? '. ENTRA ' + e.sub : ''); case 'sub': return 'ENTRA ' + e.name + ' POR ' + e.out;
+    case 'injury': return 'SE LESIONA ' + e.name + (e.sub ? '. ENTRA ' + e.sub : ''); case 'sub': return 'ENTRA ' + e.name + ' POR ' + e.out; case 'plan': return e.txt;
   } return m ? '' : '';
 }
 function matchButtons() {
@@ -241,24 +236,24 @@ function drawResult() {
   rows.forEach((r, s) => r.slice(0, 7).forEach((e, i) => T1((s ? '' : e.min + "' ") + e.name + (e.k === 'red' ? ' ROJA' : e.k === 'injury' ? ' LESIÓN' : '') + (s ? ' ' + e.min + "'" : ''), s ? 208 : 8, y + i * 8, e.k === 'goal' ? CREAM : CORAL, s ? 'r' : 'l')));
   y += max * 8 + 4; if (crowdLine(l)) { T1(crowdLine(l), 108, y, MINT, 'c'); y += 10; } px('#f1e8d2', 6, y, 204, 23); T1('DIARIO LA ROSCA', 108, y + 4, '#6d6272', 'c'); T1(l.head, 108, y + 13, '#2a2233', 'c'); y += 30;
   T1('OTROS RESULTADOS', 8, y, GOLD); y += 9; g.fix[l.round].forEach(([a, b], k) => { if (a === g.me || b === g.me || y > H - 34) return; const [p, q] = g.res[l.round][k]; T1(g.clubs[a].name, 94, y, SOFT, 'r'); T1(p + '-' + q, 108, y, CREAM, 'c'); T1(g.clubs[b].name, 122, y, SOFT); y += 9; });
-  g.news.slice(0, 3).forEach(n => { if (y < H - 32) T1(n, 8, y + 3, n.startsWith('OFERTA') ? MINT : CORAL); y += 9; });
+  g.news.slice(0, 3).forEach(n => { if (y < H - 32) T1(n, 8, y + 3, n.startsWith('OFERTA') || n.startsWith('CUMPLISTE') ? MINT : CORAL); y += 9; });
 }
 const resultButtons = () => [{ x: 6, y: H - 24, w: 204, h: 20, label: seasonOver(dt.g) ? 'FIN DE TEMPORADA' : 'CONTINUAR', col: GOLD, size: 2, act: () => { if (seasonOver(dt.g)) { closeSeason(dt.g); dtSave(); if (dt.g.sum.place === 1) { sfx.goal(); sfx.star(); } dtGo('dtend'); } else dtGo('dthub'); } }];
 function drawSeasonEnd() {
   const g = dt.g, s = g.sum, champ = s.place === 1; T2('TEMPORADA ' + s.season, 6, 8, GOLD); text(champ ? '¡CAMPEÓN!' : 'PUESTO ' + s.place, 108, 32, 4, champ ? GOLD : CREAM, 'c'); fit(myClub().name, 108, 58, 200, SOFT, 'c'); let y = 76;
   if (champ) { drawTrophy(108, y); y += 52; } else { T1('CAMPEÓN: ' + s.champ, 108, y, CREAM, 'c'); y += 12; }
-  card(6, y, 204, 34, s.ok ? '#24513a' : '#5c2a33'); T1('PEDIDO: ' + s.goal, 108, y + 6, SOFT, 'c'); T2(s.ok ? 'OBJETIVO CUMPLIDO' : 'OBJETIVO FALLADO', 108, y + 17, s.ok ? MINT : CORAL, 'c'); y += 41;
+  card(6, y, 204, 34, s.ok ? '#24513a' : '#5c2a33'); T1('PEDIDO: ' + s.goal, 108, y + 6, SOFT, 'c'); T2(s.ok ? 'OBJETIVO CUMPLIDO' : g.fired ? 'TE DESPIDIERON' : 'OBJETIVO FALLADO', 108, y + 17, s.ok ? MINT : CORAL, 'c'); y += 41;
   T1(s.pts + ' PUNTOS', 8, y, SOFT); if (s.top) T1('GOLEADOR: ' + s.top.name + ' ' + s.top.goals, 208, y, SOFT, 'r'); y += 12;
   if (s.money) { const m = s.money; T1('PREMIOS ' + signed(m.prize + m.bonus), 8, y, MINT); T1('FICHAJES ' + signed(m.sell - m.buy), 108, y, m.sell < m.buy ? CORAL : MINT, 'c'); T1('CAJA ' + cashOf(m.cash), 208, y, m.cash < 0 ? CORAL : GOLD, 'r'); y += 12; if (m.brand) { T1('EL PATROCINADOR PAGÓ ' + cashOf(m.brand) + ' POR LLEGAR A LA META', 8, y, MINT); y += 12; } }
   if (s.cup) { T1('COPA: ' + (s.cup.won ? s.cup.text : s.cup.text + '. GANÓ ' + s.cup.champ), 8, y, s.cup.won ? GOLD : SOFT); y += 12; }
-  T1('TU HISTORIA', 8, y, GOLD); y += 10; g.hist.slice(-Math.max(1, Math.floor((H - 54 - y) / 9))).reverse().forEach(h => { T1('TEMP. ' + h.season + ': ' + (h.place === 1 ? 'CAMPEÓN' : 'PUESTO ' + h.place) + (h.cup ? ' Y COPA' : ''), 8, y, h.place === 1 ? GOLD : CREAM); T1('GANÓ ' + h.champ, 208, y, DIM, 'r'); y += 9; });
+  T1('TU HISTORIA', 8, y, GOLD); y += 10; g.hist.slice(-Math.max(1, Math.floor((H - 54 - y) / 9))).reverse().forEach(h => { T1('TEMP. ' + h.season + ': ' + (h.place === 1 ? 'CAMPEÓN' : 'PUESTO ' + h.place) + (h.cup ? ' Y COPA' : ''), 8, y, h.place === 1 ? GOLD : CREAM); T1(h.fired ? 'DESPEDIDO' : 'GANÓ ' + h.champ, 208, y, h.fired ? CORAL : DIM, 'r'); y += 9; });
 }
 function drawChanges() {
   const s = dt.g.sum, out = s.moves.filter(m => m.t === 'out'), mod = s.moves.filter(m => m.t === 'mod').sort((a, b) => b.d - a.d); let y = 32; T2('EL PLANTEL', 6, 8, GOLD); T1('TODOS CUMPLIERON UN AÑO MÁS', 6, y, SOFT); y += 14;
   T1('SE RETIRAN', 6, y, GOLD); y += 10; if (!out.length) { T1('NADIE', 6, y, DIM); y += 10; } out.forEach(m => { T1(m.name, 6, y, CORAL); T1('SUBE ' + m.by + ' ' + m.q, 208, y, MINT, 'r'); y += 10; }); y += 6; T1('CAMBIOS DE NIVEL', 6, y, GOLD); y += 10;
   mod.forEach(m => { if (y > H - 12) return; T1(m.name, 6, y); T1((m.d > 0 ? '+' : '') + m.d, 120, y, m.d > 0 ? MINT : CORAL, 'r'); T1('QUEDA EN ' + m.q, 208, y, SOFT, 'r'); y += 9; });
 }
-const endButtons = () => [...(dt.g.jobs.length ? [{ x: 6, y: H - 45, w: 204, h: 16, label: dt.g.jobs.length === 1 ? 'UN CLUB TE QUIERE COMO DT' : dt.g.jobs.length + ' CLUBES TE QUIEREN COMO DT', col: MINT, size: 1, act: () => dtGo('dtmsg') }] : []), { x: 6, y: H - 24, w: 204, h: 20, label: 'NUEVA TEMPORADA', col: GOLD, size: 2, act: () => { delete dt.g.sum; dt.g.news = ['EMPIEZA LA TEMPORADA ' + dt.g.season]; dtSave(); sfx.whistle(); dtGo('dthub'); } }];
+const endButtons = () => [...(dt.g.jobs.length && !dt.g.fired ? [{ x: 6, y: H - 45, w: 204, h: 16, label: dt.g.jobs.length === 1 ? 'UN CLUB TE QUIERE COMO DT' : dt.g.jobs.length + ' CLUBES TE QUIEREN COMO DT', col: MINT, size: 1, act: () => dtGo('dtmsg') }] : []), { x: 6, y: H - 24, w: 204, h: 20, label: dt.g.fired ? 'CONTINUAR' : 'NUEVA TEMPORADA', col: GOLD, size: 2, act: () => { delete dt.g.sum; dt.g.news = ['EMPIEZA LA TEMPORADA ' + dt.g.season]; dtSave(); sfx.whistle(); dtGo('dthub'); } }];
 
 // ---------- Armado de pantallas ----------
 const none = () => [];
@@ -278,7 +273,7 @@ function queueSub(m, s, o) { // pedido de cambio; si el jugador ya estaba en la 
   if (m.v.paused && m.v.stop) announce(m, '', runQueue(m)); // el juego ya está detenido: entra enseguida
 }
 function announce(m, dead, subs) { // cartelito de pelota parada o de cambios
-  const v = m.v, lines = subs.map(e => ({ s: e.s, t: 'ENTRA ' + e.name + ' POR ' + e.out })); if (!lines.length && ['throw', 'foul'].includes(dead)) lines.push({ s: m.vis.s, t: dead === 'throw' ? 'SAQUE DE BANDA' : 'FALTA: TIRO LIBRE' }); if (!lines.length) return;
+  const v = m.v, lines = subs.map(e => ({ s: e.s, t: e.k === 'plan' ? e.txt : 'ENTRA ' + e.name + ' POR ' + e.out })); if (!lines.length && ['throw', 'foul'].includes(dead)) lines.push({ s: m.vis.s, t: dead === 'throw' ? 'SAQUE DE BANDA' : 'FALTA: TIRO LIBRE' }); if (!lines.length) return;
   if (subs.length || !v.tv || v.tv.t <= 0 || !v.tv.subs) v.tv = { lines, t: subs.length ? 3.4 : 1.3, subs: subs.length > 0 }; v.dur = Math.max(v.dur, subs.length ? 2 : 0.8); if (subs.length || dead === 'foul') sfx.whistle();
 }
 
@@ -329,10 +324,13 @@ function dtNetLost(why) { net.why = why; sfx.over(); if (dt.m) { dt.m.done = tru
 
 const DT = { // modo: [columna A, columna B] con [dibujo, botones, nombre corto para el botón del teléfono]
   dthub: [[drawOffice, officeButtons, 'OFICINA'], [drawStandings, none, 'TABLA']],
+  dtspy: [[drawSpy, spyButtons, 'INFORME'], [drawBoard, boardButtons, 'TÁCTICA']],
   dtteam: [[drawSquad, squadUi, 'PLANTEL'], [drawBoard, boardButtons, 'TÁCTICA']],
   dtcup: [[drawCup, cupBack, 'CUADRO'], [drawCupInfo, none, 'PREMIOS']],
   dtcupres: [[drawCupResult, cupBack, 'RESULTADO'], [drawCup, none, 'CUADRO']],
   dtmsg: [[drawDesk, deskButtons, 'MENSAJES'], [drawCoach, coachButtons, 'PERFIL']],
+  dtfired: [[drawFired, firedButtons, 'OFERTAS'], [drawCoach, coachButtons, 'PERFIL']],
+  dtslots: [[drawCareers, careerButtons, 'CARRERAS']],
   dtclub: [[drawClub, clubButtons, 'CLUB'], [drawMoney, none, 'CUENTAS']],
   dtmkt: [[drawBuy, buyButtons, 'FICHAR'], [drawSell, sellButtons, 'VENDER']],
   dtmatch: [[drawMatch, () => [...(panelOn(0) ? panelButtons() : []), ...matchButtons()], 'CANCHA'], [() => panelOn(1) ? drawPanel() : drawStats(), () => panelOn(1) ? panelButtons() : [], 'DATOS']],
@@ -344,10 +342,11 @@ const dtCols = () => DT[S.mode].map((c, i) => [c, i]).filter(([, i]) => dtWide()
 function drawDt() {
   px('#1f1633', 0, 0, W, H); for (let y = 26; y < H; y += 24) px('#221839', 0, y, W, 12); px('#1a1326', 0, 0, W, 25); px('#4a3860', 0, 25, W, 1);
   for (const [c, i] of dtCols()) { g.save(); g.translate(dtX(i), 0); c[0](); g.restore(); }
+  if (dt.lost && S.time % 1 < 0.7) text('EL NAVEGADOR NO DEJÓ GUARDAR', W / 2, 27, 1, CORAL, 'c');
 }
 function dtButtons() {
   const list = dtCols().flatMap(([c, i]) => c[1]().map(b => ({ ...b, x: b.x + dtX(i) })));
-  if (!dtWide()) list.push({ x: dtX(0) + 112, y: 4, w: 54, h: 17, label: DT[S.mode][1 - dt.col][2], col: LILAC, size: 1, act: () => { dt.col = 1 - dt.col; dt.sel = -1; } });
+  if (!dtWide() && DT[S.mode].length > 1) list.push({ x: dtX(0) + 112, y: 4, w: 54, h: 17, label: DT[S.mode][1 - dt.col][2], col: LILAC, size: 1, act: () => { dt.col = 1 - dt.col; dt.sel = -1; } });
   return list;
 }
 

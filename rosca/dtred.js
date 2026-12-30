@@ -12,7 +12,7 @@ function dtNetClub() { // el último club usado en red, o el de tu carrera
 }
 function dtNetSquad(team) { // si diriges ese club en tu carrera, juegas con ese plantel, descansado
   const g = dtLoad(), own = g && g.clubs[g.me].name === team.name ? g.clubs[g.me] : null;
-  const c = own ? { name: own.name, sq: own.sq, form: own.form, tac: own.tac, xi: own.xi } : { name: team.name, sq: dtSquad({ nid: 1, names: {} }, team, CLUB_REGIONS[3].teams.includes(team)), form: '4-4-2', tac: [1, 1, 0], xi: [] };
+  const c = own ? { name: own.name, sq: own.sq, form: own.form, tac: own.tac, xi: own.xi } : { name: team.name, sq: dtSquad({ nid: 1, names: {} }, team, CLUB_REGIONS.some((r, i) => inEurope(i) && r.teams.includes(team))), form: '4-4-2', tac: [1, 1, 0], xi: [] };
   for (const p of c.sq) Object.assign(p, { en: 100, inj: 0, sus: 0, goals: 0, apps: 0, mad: 0, leg: 0 }); if (own) repairXI(c); else { const b = bestForm(c); c.form = b.f; c.xi = b.xi; } return c;
 }
 function dtNetHello() { net.mine = dtNetSquad(net.club); net.home = Math.random() < 0.5 ? 0 : 1; if (net.me === 1) netSend({ t: 'club', c: net.mine }); }

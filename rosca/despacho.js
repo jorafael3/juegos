@@ -40,23 +40,26 @@ function pushOffer(g, id) { // pides más: pueden subir, plantarse, irse, o apar
 }
 
 // ---------- Tu carrera de DT ----------
+function jobPool(g) { // todos los clubes que te pueden llamar, sin el tuyo y sin repetir: primero los de tu liga, después los de ligas nacionales
+  const own = myClubOf(g).name, out = {}; CLUB_REGIONS.forEach((r, lg) => r.teams.forEach(t => { if (t.name !== own && (!out[t.name] || out[t.name].lg !== g.lg)) out[t.name] = { name: t.name, lg, level: t.level }; })); return Object.values(out);
+}
 const teamOf = j => CLUB_REGIONS[j.lg].teams.find(t => t.name === j.name);
-function newCoach(g) { const name = myClubOf(g).name; g.coach = { lv: teamByName(name).level, pj: 0, g: 0, e: 0, p: 0, jobs: [{ name, from: g.hist.length ? g.hist[0].season : g.season }] }; g.jobs = []; }
+function newCoach(g) { const name = myClubOf(g).name; g.coach = { lv: teamByName(name).level, pj: 0, g: 0, e: 0, p: 0, jobs: [{ name, from: g.hist.length ? g.hist[0].season : g.season }] }; g.jobs = []; boardInit(g); }
 function coachOk(g) { const c = g.coach; return !!c && ['lv', 'pj', 'g', 'e', 'p'].every(k => Number.isFinite(c[k])) && Array.isArray(c.jobs) && c.jobs.length > 0 && c.jobs.every(j => typeof j.name === 'string' && Number.isFinite(j.from)) && Array.isArray(g.jobs) && g.jobs.every(j => CLUB_REGIONS[j.lg] && teamOf(j)); }
 function coachGame(g, l) { if (!l) return; const me = l.h === g.me ? 0 : 1, d = l.score[me] - l.score[1 - me]; g.coach.pj++; g.coach[d > 0 ? 'g' : d < 0 ? 'p' : 'e']++; }
 function coachYear(g, place, ok, cup) { // tu nombre sube o baja y, según eso, te llaman otros clubes
   g.mk.ask = null; const n = g.clubs.length, c = g.coach, own = teamByName(myClubOf(g).name).level, champ = place === 1; c.lv = clamp(c.lv + (ok ? 1.2 : -1.5) + (champ ? 1.8 : 0) + (cup ? 1.2 : 0) + clamp((g.goal - place) * 0.25, -1, 1), own - 5, own + 6);
-  const list = CLUB_REGIONS.flatMap((r, lg) => r.teams.map(t => ({ name: t.name, lg, level: t.level }))).filter(t => t.name !== myClubOf(g).name && t.level <= c.lv + 1 && t.level >= c.lv - 4), calls = ok ? champ || cup ? 3 : 2 : 1;
+  const list = jobPool(g).filter(t => t.level <= c.lv + 1 && t.level >= c.lv - 4), calls = ok ? champ || cup ? 3 : 2 : 1;
   const near = list.map(t => ({ t, v: Math.abs(t.level - c.lv) + rand(0, 3) + (t.lg === g.lg ? -0.5 : 0) })).sort((a, b) => a.v - b.v).slice(0, calls); g.jobs = near.map(({ t }) => ({ name: t.name, lg: t.lg }));
 }
 function midJob(g) { // a mitad de liga, si vas mejor de lo pedido, te puede llamar un club más grande de tu liga que va mal
-  if (g.round !== halfOf(g)) return []; const t = table(g), at = i => t.findIndex(q => q.i === i) + 1, own = teamByName(myClubOf(g).name).level; if (at(g.me) > g.goal || Math.random() > 0.5) return [];
+  if (g.fired || g.round !== halfOf(g)) return []; const t = table(g), at = i => t.findIndex(q => q.i === i) + 1, own = teamByName(myClubOf(g).name).level; if (at(g.me) > g.goal || Math.random() > 0.5) return [];
   const list = g.clubs.map((c, i) => ({ c, i })).filter(q => q.i !== g.me && teamByName(q.c.name).level > own && teamByName(q.c.name).level <= g.coach.lv + 4 && at(q.i) > at(g.me)); if (!list.length) return [];
   const { c } = pick(list); g.jobs = [{ name: c.name, lg: g.lg }]; return [c.name + ' TE QUIERE COMO DT: MIRA MENSAJES'];
 }
 function jobInfo(g, j) { // lo que te ofrecen, sin decidir nada
   const team = teamOf(j), same = j.lg === g.lg, list = CLUB_REGIONS[j.lg].teams, i = same ? g.clubs.findIndex(c => c.name === j.name) : -1, n = list.length, rank = same ? [...g.clubs].sort((a, b) => clubMedia(b) - clubMedia(a)).findIndex(c => c.name === j.name) + 1 : [...list].sort((a, b) => b.level - a.level).indexOf(team) + 1;
-  return { team, same, media: same ? clubMedia(g.clubs[i]) : team.level, cash: same ? moveCash(g, i) : 0, goal: goalText({ goal: goalOf(rank, n), clubs: list }), league: CLUB_REGIONS[j.lg].label };
+  return { team, same, media: same ? clubMedia(g.clubs[i]) : team.level, cash: same ? moveCash(g, i) : 0, goal: goalText({ goal: goalOf(rank, n), clubs: list }), league: CLUB_REGIONS[j.lg].full };
 }
 const moveCash = (g, i) => Math.max(g.mk.cash[i], roundK(g.mk.ref[i] * MK.start * 0.6)); // la directiva nueva te asegura algo de caja
 function takeJob(g, j) { // devuelve la carrera que sigue: la misma si no cambias de liga, o una liga nueva con tu historia
@@ -64,8 +67,8 @@ function takeJob(g, j) { // devuelve la carrera que sigue: la misma si no cambia
   if (i >= 0) {
     const old = myClubOf(g), mk = g.mk; for (const p of old.sq) { p.mad = 0; } g.me = i; mk.cash[i] = moveCash(g, i); Object.assign(mk, { offers: [], sale: [], no: [], cut: {}, ask: null, red: 0, last: null, sum: newBook() }); setGoal(g); clubInit(g); g.last = null; repairXI(myClubOf(g));
     if (g.cup) { g.cup.last = null; g.cup.out = g.cup.ties.findIndex((t, k) => k < g.cup.stage && t.some(q => (q.h === i || q.a === i) && q.w !== i)); g.news = cupSkip(g); } else g.news = [];
-  } else { w = newCareer(teamOf(j)); Object.assign(w, { season: g.season, hist: g.hist, coach: g.coach }); }
-  delete w.sum; w.jobs = []; w.coach.jobs.push({ name: j.name, from: w.season }); w.news = ['BIENVENIDO A ' + j.name + ', PROFE', ...w.news]; return w;
+  } else { w = newCareer(teamOf(j), j.lg); Object.assign(w, { season: g.season + (g.round > 0 ? 1 : 0), hist: g.hist, coach: g.coach }); } // si la liga ya iba en marcha, la nueva es la del año siguiente
+  delete w.sum; delete w.fired; w.jobs = []; boardInit(w); w.coach.jobs.push({ name: j.name, from: w.season }); w.news = ['BIENVENIDO A ' + j.name + ', PROFE', ...w.news]; return w;
 }
 const deskCount = g => (g.mk.ask ? 1 : 0) + g.mk.offers.length + g.jobs.length;
 
@@ -90,8 +93,8 @@ function deskButtons() {
 }
 function drawCoach() {
   const g = dt.g, c = g.coach, fame = clamp((c.lv - 66) / 24, 0.03, 1), won = k => g.hist.filter(k).length; T2('TU CARRERA', 6, 8, GOLD); card(6, 32, 204, 58); T1('PRESTIGIO', 12, 38, GOLD); T1(fame < 0.25 ? 'DT DE BARRIO' : fame < 0.5 ? 'DT CONOCIDO' : fame < 0.75 ? 'DT RESPETADO' : 'DT DE ÉLITE', 204, 38, CREAM, 'r'); px(INK, 12, 47, 192, 6); px(GOLD, 13, 48, 190 * fame, 4);
-  T1('DIRIGISTE ' + c.pj + ' PARTIDOS', 12, 60); T1(c.g + ' G  ' + c.e + ' E  ' + c.p + ' P', 204, 60, SOFT, 'r'); T1('LIGAS ' + won(h => h.place === 1) + '   COPAS ' + won(h => h.cup), 12, 72, GOLD); T1(c.pj ? Math.round(c.g / c.pj * 100) + '% GANADOS' : '', 204, 72, MINT, 'r');
+  T1('DIRIGISTE ' + c.pj + ' PARTIDOS', 12, 60); T1(c.g + ' G  ' + c.e + ' E  ' + c.p + ' P', 204, 60, SOFT, 'r'); T1('LIGAS ' + won(h => h.place === 1 && h.champ) + '   COPAS ' + won(h => h.cup), 12, 72, GOLD); T1(c.pj ? Math.round(c.g / c.pj * 100) + '% GANADOS' : '', 204, 72, MINT, 'r'); if (!g.fired) { T1('CONFIANZA EN ' + myClubOf(g).name, 12, 82, SOFT); trustBar(144, 82, 60); }
   let y = 98; T1('TUS CLUBES', 6, y, GOLD); y += 10; c.jobs.slice(-5).forEach((j, i, a) => { const t = CLUBS.find(q => q.name === j.name); if (t) drawFlag(t.flag, 8, y, 9, 9); T1(j.name, 22, y + 2, i === a.length - 1 ? GOLD : CREAM); T1('DESDE TEMP. ' + j.from, 208, y + 2, SOFT, 'r'); y += 12; }); y += 6;
-  T1('TEMPORADAS', 6, y, GOLD); y += 10; if (!g.hist.length) T1('LA PRIMERA ESTÁ EN MARCHA', 6, y, DIM); g.hist.slice(-Math.max(1, Math.floor((H - 34 - y) / 9))).reverse().forEach(h => { T1(h.season + '. ' + (h.club || c.jobs[0].name), 6, y); T1((h.place === 1 ? 'CAMPEÓN' : 'PUESTO ' + h.place) + (h.cup ? ' Y COPA' : ''), 208, y, h.place === 1 || h.cup ? GOLD : SOFT, 'r'); y += 9; });
+  T1('TEMPORADAS', 6, y, GOLD); y += 10; if (!g.hist.length) T1('LA PRIMERA ESTÁ EN MARCHA', 6, y, DIM); g.hist.slice(-Math.max(1, Math.floor((H - 34 - y) / 9))).reverse().forEach(h => { T1(h.season + '. ' + (h.club || c.jobs[0].name), 6, y); T1((h.fired ? 'DESPEDIDO, ' : '') + (h.place === 1 && h.champ ? 'CAMPEÓN' : 'PUESTO ' + h.place) + (h.cup ? ' Y COPA' : ''), 208, y, h.fired ? CORAL : h.place === 1 || h.cup ? GOLD : SOFT, 'r'); y += 9; });
 }
-const coachButtons = () => [{ x: 6, y: H - 20, w: 204, h: 14, label: dt.ask === 'new' ? 'TOCA OTRA VEZ PARA BORRAR ESTA CARRERA' : 'EMPEZAR OTRA CARRERA', col: dt.ask === 'new' ? CORAL : DIM, size: 1, act: () => { if (dt.ask !== 'new') { dt.ask = 'new'; return; } localStorage.removeItem(DT_KEY); openDt(); } }];
+const coachButtons = () => [{ x: 6, y: H - 20, w: 204, h: 14, label: 'CAMBIAR DE CARRERA O EMPEZAR OTRA', col: LILAC, size: 1, act: () => { dtSave(); openDt(); } }];

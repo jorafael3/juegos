@@ -21,7 +21,7 @@ const CLUB_REGIONS = [
     club('ORENSU SC', 73, '1f8a4c 1f8a4c f6f6f2 1f8a4c ffd42e ffffff', 'stripes', 'M. BANANERU 10, A. PASAJU 9, R. MACHALO 7, G. JAMBELU 11, W. ZARUMO 8, D. PIÑASU 5, C. HUAQUILLU 4 | R. SILVU 1, J. PUERTO BOLÍVU 12'),
     club('DELFINU SC', 73, '26408f ffd42e 26408f ffd42e ffd42e ffffff', 'hoops', 'J. MANTEÑU 10, K. MURCIÉLAGU 9, P. TARQUIO 7, B. JOCAYU 11, E. ALFARU 8, N. MONTECRISTU 5, L. UMIÑU 3 | A. CETÁCEU 1, M. BALLENOTU 12'),
   ]],
-  ['SUDAMÉRICA', [
+  ['SUPERLIGA', [
     club('BOKA JUNIORZ', 78, '22397c 22397c 22397c 22397c ffc93c ffffff', 'hoops', 'E. CAVANU 10, L. PAREDEZ 5, E. ZEBALLU 7, M. MERENTIO 16, K. ZENONO 23, M. JIMÉNUZ 9, A. VELASCU 20 | A. MARCHESINO 25, L. BREYO 12'),
     club('RÍVER PLATO', 78, 'f6f6f2 f6f6f2 2a2a33 f6f6f2 d63a3f 1a1326', 'sash', 'J. QUINTERU 10, F. COLIDIU 11, S. DRIUSU 15, G. MONTIELO 29, M. SALASU 7, I. FERNÁNDUZ 26, E. PÉROZ 24 | F. ARMANU 1, J. LEDESMO 25'),
     club('RACINGO', 77, '7cc3ea 7cc3ea 26304a 7cc3ea f6f6f2 1a1326', 'stripes', 'MARAVILLO M. 9, S. SOLARU 28, A. ALMENDRO 32, G. ROJOS 27, J. NARDONU 5, B. ZUCULINU 36, S. SOSU 13 | G. ARIOS 21, F. CAMBESO 25'),
@@ -45,7 +45,7 @@ const CLUB_REGIONS = [
     club('PUMAZ', 75, '26304a c9a23a 26304a 26304a c9a23a c9a23a', 'yoke', 'A. CARRASQUILLU 28, G. MARTÍNIZ 9, J. RUVALCABU 17, U. ANTUNU 7, P. QUISPU 27, N. SILVIU 4, R. LÓPIZ 11 | K. NAVOSU 1, P. LARU 13'),
     club('SEATTLO', 76, '3f8a5c 2b5c8a 3f8a5c 2b5c8a 2b5c8a ffffff', '', 'A. ROLDANU 7, J. MORRISU 13, C. ROLDÁNU 11, P. ROTHROKU 14, O. VARGUZ 18, Y. GÓMIZ AN. 28, N. TOLU 5 | S. FREIU 24, A. THOMASU 26'),
   ]],
-  ['EUROPA', [
+  ['SUPERLIGA', [
     club('REAL MADRIZ', 84, 'f6f6f2 f6f6f2 f6f6f2 f6f6f2 c9a23a 26304a', 'yoke', 'K. MBAPÚ 10, VINI JUNIO 7, J. BELINGAM 5, F. VALVERDI 8, RODRIGU 11, T. ALEXANDOR 12, A. GULIR 15 | T. CURTUÁ 1, A. LUNINO 13'),
     club('BARSELUNA', 84, '26408f 26408f 26304a 26408f b3203f ffd93b', 'stripes', 'L. YAMIL 10, RAFIÑU 11, R. LEVANDOSKO 9, PEDRU 8, D. OLMU 20, F. DE YONG 21, F. TORROS 7 | J. GARCÍU 13, W. SZCZESNO 25'),
     club('AT. DE MADRIZ', 82, 'd63a3f f6f6f2 26408f d63a3f f6f6f2 26408f', 'stripes', 'J. ALVAROZ 19, A. GRIZMAN 7, A. BAENO 10, A. SORLOZ 9, KOKU 6, P. BARRIOZ 8, G. SIMEONU 20 | J. OBLACK 13, J. MUSSU 1'),
@@ -59,8 +59,10 @@ const CLUB_REGIONS = [
     club('JUVENTUZ', 81, 'f6f6f2 f6f6f2 2a2a33 f6f6f2 2a2a33 1a1326', 'stripes', 'K. YILDUZ 10, D. VLAHOVICK 9, J. DAVIT 30, F. CONCEISAU 7, T. KOOPMEINIR 8, W. MAKENY 22, M. LOCATELO 5 | M. DI GREGORIU 16, M. PERINO 1'),
     club('INTER DE MILAM', 83, '2b55b8 2b55b8 2a2a33 2a2a33 2a2a33 ffffff', 'stripes', 'L. MARTÍNUZ 10, H. CALHANOGLO 20, F. DIMARKU 32, M. TURAMO 9, N. BARELO 23, H. MIKITARIO 22, P. SUCICK 8 | Y. SOMIR 1, J. MARTINIZ 13'),
   ]],
-].map(([label, teams]) => ({ label, teams }));
-const CLUBS = CLUB_REGIONS.flatMap(r => r.teams), ALL_TEAMS = [...TEAMS, ...CLUBS];
+].map(([label, teams], i) => ({ label, teams, zone: ['SUDAMÉRICA', 'SUDAMÉRICA', 'NORTEAMÉRICA', 'EUROPA'][i], full: ['ECUADOR', 'SUPERLIGA SUDAMERICANA', 'MÉX. Y EE.UU.', 'SUPERLIGA EUROPEA'][i] }));
+for (const [label, zone, list] of MORE_LEAGUES) CLUB_REGIONS.push({ label, zone, full: label, teams: list.split('\n').map(l => l[0] === '=' ? CLUB_REGIONS.slice(0, 4).flatMap(r => r.teams).find(t => t.name === l.slice(1)) : leagueClub(l, zone)) });
+const inEurope = lg => CLUB_REGIONS[lg].zone === 'EUROPA'; // de dónde salen los nombres inventados
+const CLUBS = [...new Set(CLUB_REGIONS.flatMap(r => r.teams))], ALL_TEAMS = [...TEAMS, ...CLUBS];
 const leagueOf = team => team.club ? CLUBS : TEAMS; // cada torneo sortea solo entre los suyos
 
 // Escudo genérico: contorno de escudo con el diseño de la camiseta

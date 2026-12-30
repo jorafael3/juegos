@@ -51,14 +51,14 @@ function playStage(g, mine) { // mine: tu partido ya terminado; devuelve las not
   const c = g.cup, st = c.stage, ties = c.ties[st], unit = g.mk.cl.unit, news = [];
   for (const tie of ties) {
     const own = tie.h === g.me || tie.a === g.me; if (own && !mine) repairXI(myClubOf(g));
-    const m = own && mine ? mine : runMatch(Object.assign(newMatch(g, [tie.h, tie.a]), { cup: st + 1, crowd: own ? cupCrowd(g, tie) : st === 3 ? { neutral: true } : undefined })), w = cupWinner(m);
+    const m = own && mine ? mine : runMatch(Object.assign(newMatch(g, [tie.h, tie.a]), { cup: st + 1, crowd: own ? cupCrowd(g, tie) : st === 3 ? { neutral: true } : undefined })), w = cupWinner(m); filed(g, m);
     tie.s = m.t.map(t => t.goals); tie.p = m.pens ? m.pens.n : null; tie.w = w ? tie.a : tie.h; const lost = w ? tie.h : tie.a, pay = [[tie.w, CUP.prize[st]], ...(st === 3 ? [[lost, CUP.second]] : [])]; let won = 0;
     for (const [i, k] of pay) { const sum = roundK(unit * k); g.mk.cash[i] += sum; if (i === g.me) won = sum; }
     m.t.forEach(t => { [...t.xi, ...t.off].forEach(p => { if (!p) return; if (p.inj) p.inj--; if (p.sus) p.sus--; p.en = Math.round(p.en + (100 - p.en) * CUP.rest); }); });
     if (own) { const cr = m.crowd, gate = cr ? cr.money : 0; g.mk.cash[g.me] += gate; g.mk.sum.cup += gate + won; if (lost === g.me) c.out = st; c.last = { stage: st, h: tie.h, a: tie.a, score: tie.s, pens: tie.p, win: tie.w === g.me, won, crowd: cr, ev: m.ev.filter(e => ['goal', 'red', 'injury'].includes(e.k)) }; }
     for (const i of [tie.h, tie.a]) { const k = g.clubs[i]; if (i === g.me) news.push(...repairXI(k)); else k.xi = bestXI(k, k.form); }
   }
-  if (ties.some(t => t.h === g.me || t.a === g.me)) coachGame(g, c.last);
+  if (ties.some(t => t.h === g.me || t.a === g.me)) { coachGame(g, c.last); boardCup(g, c.last); }
   const wins = ties.map(t => t.w); c.stage++; if (st === 3) { c.champ = wins[0]; news.push(c.champ === g.me ? '¡GANASTE LA COPA!' : g.clubs[c.champ].name + ' GANÓ LA COPA'); return news; }
   c.ties.push(drawTies(st === 0 ? [...c.byes, ...wins] : wins)); const next = c.ties[st + 1].find(t => t.h === g.me || t.a === g.me); if (next) news.push('COPA: EN ' + CUP.names[st + 1] + ' TE TOCA ' + g.clubs[next.h === g.me ? next.a : next.h].name); return news;
 }

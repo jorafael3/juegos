@@ -90,9 +90,9 @@ const clubMedia = c => { const pos = formPos(c.form); return Math.round(c.xi.red
 
 // ---------- Carrera, calendario y tabla ----------
 const dt = { g: null, m: null, col: 0, pick: false, sel: -1, note: '', ask: '' };
-function newCareer(team) {
-  const lg = CLUB_REGIONS.findIndex(r => r.teams.includes(team)), g = { v: 1, season: 1, round: 0, lg, me: 0, nid: 1, names: {}, clubs: [], fix: [], res: [], hist: [], news: [], last: null };
-  g.clubs = CLUB_REGIONS[lg].teams.map(t => ({ name: t.name, sq: dtSquad(g, t, CLUB_REGIONS[lg].label === 'EUROPA'), form: '4-4-2', tac: [1, 1, hashOf(t.name) % 3], xi: [] }));
+function newCareer(team, at = -1) { // at: liga elegida, porque un club puede estar en la de su país y en la superliga
+  const lg = CLUB_REGIONS[at] && CLUB_REGIONS[at].teams.includes(team) ? at : CLUB_REGIONS.findIndex(r => r.teams.includes(team)), g = { v: 1, season: 1, round: 0, lg, me: 0, nid: 1, names: {}, clubs: [], fix: [], res: [], hist: [], news: [], last: null };
+  g.clubs = CLUB_REGIONS[lg].teams.map(t => ({ name: t.name, sq: dtSquad(g, t, inEurope(lg)), form: '4-4-2', tac: [1, 1, hashOf(t.name) % 3], xi: [] }));
   g.me = CLUB_REGIONS[lg].teams.indexOf(team); g.clubs[g.me].tac = [1, 1, 0];
   for (const c of g.clubs) { const b = bestForm(c); c.form = b.f; c.xi = b.xi; }
   startSeason(g); marketInit(g); newCup(g); newCoach(g); return g;
@@ -103,7 +103,7 @@ function startSeason(g) {
     const day = []; for (let i = 0; i < n / 2; i++) { const a = order[i], b = order[n - 1 - i]; const home = turn[a] <= turn[b] ? a : b, away = home === a ? b : a; turn[home] = Math.max(1, turn[home] + 1); turn[away] = Math.min(-1, turn[away] - 1); day.push([home, away]); }
     first.push(day); order.splice(1, 0, order.pop());
   }
-  g.fix = [...first, ...first.map(d => d.map(([a, b]) => [b, a]))]; g.res = []; g.round = 0; g.last = null;
+  g.fix = [...first, ...first.map(d => d.map(([a, b]) => [b, a]))]; g.res = []; g.round = 0; g.last = null; for (const c of g.clubs) c.tally = newTally();
   setGoal(g);
 }
 function setGoal(g) {
@@ -123,8 +123,8 @@ const placeOf = (g, i) => table(g).findIndex(q => q.i === i) + 1;
 const myFixture = g => g.fix[g.round] && g.fix[g.round].find(f => f.includes(g.me));
 
 // ---------- Partido ----------
-function makeSide(c) { return { c, form: c.form, tac: [...c.tac], xi: c.xi.map(id => id === null ? null : byId(c, id)), off: [], subs: 0, goals: 0, shots: 0, on: 0, poss: 0, yel: {} }; }
-function newMatch(g, [h, a]) { const m = { h, a, t: [makeSide(g.clubs[h]), makeSide(g.clubs[a])], tick: 0, s: 0, z: 1, p: -1, prev: null, ev: [], vis: null, stolen: false }; m.p = holder(m, 0, 1); m.vis = { s: 0, x: 0, y: 0.5, p: m.p }; return m; }
+function makeSide(c) { return { c, form: c.form, tac: [...c.tac], xi: c.xi.map(id => id === null ? null : byId(c, id)), off: [], subs: 0, goals: 0, shots: 0, on: 0, poss: 0, yel: {}, use: [[0, 0, 0], [0, 0, 0], [0, 0, 0]] }; }
+function newMatch(g, [h, a]) { const m = { h, a, t: [makeSide(g.clubs[h]), makeSide(g.clubs[a])], tick: 0, s: 0, z: 1, p: -1, prev: null, ev: [], vis: null, stolen: false, long: false }; if (g.coach && !g.net) prepare(g, m); m.p = holder(m, 0, 1); m.vis = { s: 0, x: 0, y: 0.5, p: m.p }; return m; }
 const minuteOf = m => Math.min(90, Math.floor(m.tick / 3) + 1);
 const benchOf = side => side.c.sq.filter(p => canPlay(p) && !side.xi.includes(p) && !side.off.includes(p));
 function linesOf(side) { // fuerza de cada línea ahora mismo
@@ -142,39 +142,43 @@ const holder = (m, s, z, not = -1) => choose(m.t[s], (p, at) => HOLD[z][at] * (1
 function log(m, k, s, p, extra = {}) { const e = { k, min: minuteOf(m), s, name: p ? p.name : '', ...extra }; m.ev.push(e); return e; }
 function setBall(m, s, z, p, x) { Object.assign(m, { s, z, p }); m.vis = { s, p, x: x === undefined ? clamp(formSpots(m.t[s].form)[p].x + rand(-0.2, 0.2), -0.92, 0.92) : x, y: [0.16, 0.42, 0.72][z] + rand(-0.07, 0.07) }; }
 
-function step(m) { // una jugada; devuelve lo ocurrido si es importante
-  if (m.done) return null;
-  if (m.next) { const n = m.next; m.next = null; setBall(m, n.s, n.z, holder(m, n.s, n.z), n.x); }
-  m.tick++; if (m.tick % 9 === 1 || m.dirty) { m.t.forEach(t => { t.l = linesOf(t); }); m.dirty = false; }
-  if (m.tick === SIM.ticks / 2 + 1 && !m.half) { m.half = true; kickOff(m, 1); return log(m, 'half', 0); }
-  if (m.tick > SIM.ticks) { m.done = true; if (m.cup && m.t[0].goals === m.t[1].goals) shootout(m); return log(m, 'end', 0); }
-  const A = m.t[m.s], o = 1 - m.s, B = m.t[o], z = m.z, home = (m.s === 0 ? SIM.home : -SIM.home) * homeEdge(m); A.poss++;
-  m.t.forEach(t => { const d = SIM.drain * [0.82, 1, 1.32][t.tac[1]]; for (const p of t.xi) if (p) p.en = Math.max(20, p.en - (p.leg ? d * DESK.legTired : d)); });
-  const happened = incidents(m, o); if (happened) return happened;
-  if (!A.xi[m.p]) m.p = holder(m, m.s, z);
-  const diff = [A.l.d - B.l.a, A.l.m - B.l.m, A.l.a - B.l.d][z] + home, [ma, , sa] = A.tac, [mb, pb] = B.tac;
+function chances(z, stolen, diff, [ma, pa, sa], [mb, pb]) { // avanzar, perderla y, con estilo directo desde atrás, que llegue el pase largo
   let adv = SIM.adv[z] + SIM.k * diff, lose = SIM.lose[z] - SIM.k * diff;
   if (z) { adv += (ma - 1) * 0.04; adv += (mb - 1) * 0.038; }                      // atacar más también deja espacios
   if (z < 2) { lose += (pb - 1) * [0.055, 0.012, 0.03][sa]; if (z === 1) adv += (pb - 1) * [0.024, 0.045, 0.03][sa]; }   // la presión alta roba más, pero si la superas hay campo libre
   if (sa === 0) { lose -= 0.014; adv -= z === 2 ? 0.006 : 0.016; }                  // toque
-  if (sa === 1 && z === 0 && Math.random() < 0.3) { return advance(m, Math.random() < 0.49 + SIM.k * diff + (pb - 1) * 0.13 ? 2 : -1); } // directo: salta el medio campo
-  if (sa === 2) { lose += 0.012; if (m.stolen && z < 2) adv += 0.13 + (mb - 1) * 0.2; } // contra: rápido tras robar
-  const r = Math.random(); if (r < adv) return z === 2 ? shot(m) : advance(m, z + 1); if (r < adv + lose) return advance(m, -1);
-  m.prev = A.xi[m.p]; m.stolen = false; setBall(m, m.s, z, holder(m, m.s, z, m.p)); return null; // pase al costado
+  if (sa === 2) { lose += 0.012; if (stolen && z < 2) adv += 0.13 + (mb - 1) * 0.2; } // contra: rápido tras robar
+  return [adv, lose, sa === 1 && z === 0 ? 0.49 + SIM.k * diff + (pb - 1) * 0.13 : 0];
 }
-function kickOff(m, s) { m.stolen = false; m.prev = null; setBall(m, s, 1, holder(m, s, 1), 0); m.vis.y = 0.5; return null; }
+function step(m) { // una jugada; devuelve lo ocurrido si es importante
+  if (m.done) return null;
+  if (m.next) { const n = m.next; m.next = null; setBall(m, n.s, n.z, holder(m, n.s, n.z), n.x); }
+  m.tick++; if (m.tick % 9 === 1 || m.dirty) { m.t.forEach(t => { t.l = linesOf(t); t.l0 = t.l0 || t.l; }); m.dirty = false; }
+  if (m.tick === SIM.ticks / 2 + 1 && !m.half) { m.half = true; kickOff(m, 1); return log(m, 'half', 0); }
+  if (m.tick > SIM.ticks) { m.done = true; if (m.cup && m.t[0].goals === m.t[1].goals) shootout(m); return log(m, 'end', 0); }
+  const A = m.t[m.s], o = 1 - m.s, B = m.t[o], z = m.z, home = (m.s === 0 ? SIM.home : -SIM.home) * homeEdge(m); A.poss++;
+  m.t.forEach(t => { const d = SIM.drain * [0.82, 1, 1.32][t.tac[1]]; for (const p of t.xi) if (p) p.en = Math.max(20, p.en - (p.leg ? d * DESK.legTired : d)); t.tac.forEach((v, k) => { t.use[k][v]++; }); });
+  const happened = incidents(m, o); if (happened) return happened;
+  if (!A.xi[m.p]) m.p = holder(m, m.s, z);
+  const diff = [A.l.d - B.l.a, A.l.m - B.l.m, A.l.a - B.l.d][z] + home;
+  const [adv, lose, long] = chances(z, m.stolen, diff, A.tac, B.tac);
+  if (long && Math.random() < 0.3) { if (Math.random() >= long) return advance(m, -1); m.long = true; return advance(m, 2); } // directo: salta el medio campo
+  const r = Math.random(); if (r < adv) return z === 2 ? shot(m) : advance(m, z + 1); if (r < adv + lose) return advance(m, -1);
+  m.prev = A.xi[m.p]; m.stolen = false; m.long = m.long && z === 2; setBall(m, m.s, z, holder(m, m.s, z, m.p)); return null; // pase al costado
+}
+function kickOff(m, s) { m.stolen = m.long = false; m.prev = null; setBall(m, s, 1, holder(m, s, 1), 0); m.vis.y = 0.5; return null; }
 function advance(m, z) {
   if (z >= 0) { m.prev = m.t[m.s].xi[m.p]; setBall(m, m.s, z, holder(m, m.s, z, m.p)); return null; }
-  const o = 1 - m.s, nz = 2 - m.z; m.prev = null; m.stolen = true; setBall(m, o, Math.min(nz, 1), holder(m, o, Math.min(nz, 1))); return null; // la perdió
+  const o = 1 - m.s, nz = 2 - m.z; m.prev = null; m.stolen = true; m.long = false; setBall(m, o, Math.min(nz, 1), holder(m, o, Math.min(nz, 1))); return null; // la perdió
 }
 function shot(m) {
   const s = m.s, A = m.t[s], B = m.t[1 - s], i = m.p, p = A.xi[i], pos = formPos(A.form), big = Math.random() < 0.17;
   const q = big ? rand(0.3, 0.5) : rand(0.04, 0.15), odds = clamp(q * (1 + (value(p, pos[i] === 'DEF' ? 'MED' : pos[i]) - B.l.gk) * 0.022), 0.01, 0.75), r = Math.random(); A.shots++;
   const mate = m.prev && m.prev !== p && Math.random() < 0.75 ? m.prev.name : '', gx = rand(-0.14, 0.14); let e;
-  if (r < odds) { A.goals++; A.on++; if (!m.cup) p.goals++; /* los de copa no cuentan para el goleador de la liga */ e = log(m, 'goal', s, p, { mate, score: m.t.map(t => t.goals), big }); m.next = { s: 1 - s, z: 1, x: 0 }; m.vis = { s, x: gx, y: 1.01, p: -1 }; }
+  if (r < odds) { A.goals++; A.on++; if (!m.cup) p.goals++; /* los de copa no cuentan para el goleador de la liga */ e = log(m, 'goal', s, p, { mate, score: m.t.map(t => t.goals), big, how: m.long ? 1 : m.stolen ? 2 : 0 }); m.next = { s: 1 - s, z: 1, x: 0 }; m.vis = { s, x: gx, y: 1.01, p: -1 }; }
   else if (r < odds + 0.33) { A.on++; e = log(m, 'save', s, p, { gk: B.xi[0] ? B.xi[0].name : 'EL ARQUERO', big }); m.next = { s: 1 - s, z: 0 }; m.vis = { s, x: gx * 0.8, y: 0.96, p: -1 }; }
   else { const post = Math.random() < 0.07; e = log(m, post ? 'post' : 'out', s, p, { big }); m.next = { s: 1 - s, z: 0 }; m.vis = { s, x: post ? 0.16 : rand(0.2, 0.42) * (Math.random() < 0.5 ? -1 : 1), y: 1.02, p: -1 }; }
-  m.stolen = false; m.prev = null; return e;
+  m.stolen = m.long = false; m.prev = null; return e;
 }
 function incidents(m, o) { // tarjetas y lesiones
   const B = m.t[o], r = Math.random(), y = SIM.yellow * [0.8, 1, 1.25][B.tac[1]];
@@ -200,10 +204,10 @@ function assistant(m, s) { // decisiones del rival (o de tu ayudante si saltas a
     let best = null; T.xi.forEach((p, i) => { if (!p || !i) return; for (const q of benchOf(T)) { const gain = value(q, pos[i]) - value(p, pos[i]) + (p.en < 72 ? 4 : 0); if (gain > 0.5 && (!best || gain > best.gain)) best = { gain, i, q }; } });
     if (best) makeSub(m, s, best.i, best.q);
   }
-  if (min >= 70) { T.tac[0] = lead < 0 ? 2 : lead > 0 ? 0 : 1; }
+  if (T.ai) think(m, s); else if (min >= 70) { T.tac[0] = lead < 0 ? 2 : lead > 0 ? 0 : 1; }
 }
 function runMatch(m, both = true) { // hasta el final, sin mostrarlo
-  while (!m.done) { step(m); if ([174, 210, 240].includes(m.tick)) { assistant(m, 0); assistant(m, 1); } } return m;
+  while (!m.done) { step(m); if (FOE.think.includes(m.tick)) { assistant(m, 0); assistant(m, 1); } } return m;
 }
 
 // ---------- Fin de la fecha y de la temporada ----------
@@ -211,7 +215,7 @@ function closeRound(g, mine) { // mine: tu partido ya terminado; los demás se s
   const day = g.fix[g.round], played = new Set(), res = [], crowd = mine && mine.crowd || crowdNow(g);
   for (const f of day) {
     const own = f.includes(g.me), m = own && mine ? mine : runMatch(Object.assign(newMatch(g, f), own ? { crowd } : {})); res.push(m.t.map(t => t.goals));
-    m.t.forEach(t => [...t.xi, ...t.off].forEach(p => { if (p) { p.apps++; played.add(p); } }));
+    filed(g, m); m.t.forEach(t => [...t.xi, ...t.off].forEach(p => { if (p) { p.apps++; played.add(p); } }));
     if (own) g.last = { crowd, round: g.round, h: m.h, a: m.a, score: m.t.map(t => t.goals), ev: m.ev.filter(e => ['goal', 'red', 'injury'].includes(e.k)), stats: m.t.map(t => [t.shots, t.on, Math.round(100 * t.poss / Math.max(1, m.t[0].poss + m.t[1].poss))]) };
   }
   g.res.push(res); g.round++; g.news = [];
@@ -222,7 +226,7 @@ function closeRound(g, mine) { // mine: tu partido ya terminado; los demás se s
   if (g.last) g.last.head = headline(g);
   if (g.round > 1) g.jobs = []; coachGame(g, g.last); // las ofertas para ti vencen al empezar a jugar
   marketRound(g); // sueldos, taquilla y ofertas: mercado.js
-  g.news.unshift(...askRaise(g), ...midJob(g)); g.news.push(...cupSkip(g)); // rondas de copa en las que no juegas: copa.js
+  g.news.unshift(...boardRound(g), ...askRaise(g), ...midJob(g)); g.news.push(...cupSkip(g)); // rondas de copa en las que no juegas: copa.js
 }
 const seasonOver = g => g.round >= g.fix.length;
 function scorers(g, n) { return g.clubs.flatMap((c, i) => c.sq.filter(p => p.goals).map(p => ({ p, i }))).sort((a, b) => b.p.goals - a.p.goals || a.p.apps - b.p.apps).slice(0, n); }
@@ -233,9 +237,9 @@ function headline(g) {
   return a ? pick(['EMPATE CON SABOR A POCO', 'REPARTO DE PUNTOS ENTRETENIDO']) : 'CERO A CERO PARA DORMIR LA SIESTA';
 }
 function closeSeason(g) { // balance, y la plantilla cumple un año
-  const cup = cupYear(g), t = table(g), place = t.findIndex(q => q.i === g.me) + 1, top = scorers(g, 1)[0], euro = CLUB_REGIONS[g.lg].label === 'EUROPA';
+  const cup = cupYear(g), t = table(g), place = t.findIndex(q => q.i === g.me) + 1, top = scorers(g, 1)[0], euro = inEurope(g.lg);
   const sum = { cup, season: g.season, place, champ: t[0].c.name, ok: place <= g.goal, goal: goalText(g), pts: t[place - 1].pts, money: marketSeason(g, t, place <= g.goal), top: top && { name: top.p.name, goals: top.p.goals, club: g.clubs[top.i].name }, moves: [] };
-  g.hist.push({ season: g.season, place, champ: t[0].c.name, ok: sum.ok, cup: !!cup && cup.won, club: myClubOf(g).name }); coachYear(g, place, sum.ok, !!cup && cup.won);
+  g.hist.push({ season: g.season, place, champ: t[0].c.name, ok: sum.ok, cup: !!cup && cup.won, club: myClubOf(g).name }); coachYear(g, place, sum.ok, !!cup && cup.won); boardYear(g, place, sum.ok);
   g.clubs.forEach((c, i) => {
     const level = teamByName(c.name).level;
     c.sq = c.sq.map(p => {
@@ -253,12 +257,13 @@ function closeSeason(g) { // balance, y la plantilla cumple un año
 }
 
 // ---------- Guardado ----------
-const DT_KEY = 'rosca.dt';
-function dtSave() { try { localStorage.setItem(DT_KEY, JSON.stringify(dt.g)); return true; } catch (_) { return false; } }
-function dtLoad() { // null si no hay carrera o está dañada
+const DT_SLOTS = 3, dtKey = n => n === 1 ? 'rosca.dt' : 'rosca.dt.' + n; // el espacio 1 es donde se guardaba la única carrera de antes
+function dtSlot() { const n = dt.slot || +localStorage.getItem('rosca.dt.slot'); return Number.isInteger(n) && n >= 1 && n <= DT_SLOTS ? n : 1; } // el que se está jugando en esta pestaña, o el último usado
+function dtSave() { try { localStorage.setItem(dtKey(dtSlot()), JSON.stringify(dt.g)); dt.lost = false; } catch (_) { dt.lost = true; } return !dt.lost; }
+function dtLoad(n = dtSlot()) { // null si no hay carrera o está dañada
   try {
-    const g = JSON.parse(localStorage.getItem(DT_KEY)); if (!g || g.v !== 1) return null;
+    const g = JSON.parse(localStorage.getItem(dtKey(n))); if (!g || g.v !== 1) return null;
     const names = CLUB_REGIONS[g.lg].teams.map(t => t.name), ok = g.clubs.length % 2 === 0 && g.clubs.every(c => names.includes(c.name) && FORMS[c.form] && c.xi.length === 11 && c.sq.length > 13 && c.xi.every(id => id === null || byId(c, id)) && c.tac.every(v => v >= 0 && v < 3))
-      && g.clubs[g.me] && g.res.length === g.round && g.fix.every(d => d.every(f => f.every(i => g.clubs[i]))); table(g); if (g.mk && g.mk.sum) g.mk.sum = { ...newBook(), ...g.mk.sum }; if (ok && !marketOk(g)) { marketInit(g); g.news = ['YA PUEDES COMPRAR Y VENDER: ENTRA AL MERCADO', ...(g.news || [])]; } if (ok && !clubOk(g)) clubInit(g); if (ok && !cupOk(g)) newCup(g); if (ok && !coachOk(g)) newCoach(g); return ok ? g : null;
+      && g.clubs[g.me] && g.res.length === g.round && g.fix.every(d => d.every(f => f.every(i => g.clubs[i]))); table(g); if (g.mk && g.mk.sum) g.mk.sum = { ...newBook(), ...g.mk.sum }; if (ok && !marketOk(g)) { marketInit(g); g.news = ['YA PUEDES COMPRAR Y VENDER: ENTRA AL MERCADO', ...(g.news || [])]; } if (ok && !clubOk(g)) clubInit(g); if (ok && !cupOk(g)) newCup(g); if (ok && !coachOk(g)) newCoach(g); if (ok) { boardFix(g); rivalFix(g); } return ok ? g : null;
   } catch (_) { return null; }
 }

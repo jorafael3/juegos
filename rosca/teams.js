@@ -110,7 +110,6 @@ const REGIONS = [
   ['MUNDO', ['ALEMANIA', 'CROACIA', 'ESPAÑA', 'FRANCIA', 'HOLANDA', 'INGLATERRA', 'ITALIA', 'JAPÓN', 'PORTUGAL']],
 ].map(([label, names]) => ({ label, teams: names.map(n => TEAMS.find(t => t.name === n)) }));
 let region = 0, clubMode = false; // clubMode: se está eligiendo club en vez de país
-const regions = () => clubMode ? CLUB_REGIONS : REGIONS;
 
 function drawFlag(f, x, y, w, h) {
   if (f.shield) return drawShield(f.shield, Math.round(x), Math.round(y), w, h); // clubes
@@ -143,10 +142,19 @@ const homeKit = () => S.cup ? S.cup.team.kit : HOME;
 const chooseTeam = team => { if (dt.pick) return dtChosen(team); if (net.pick) return netPicked(team); startStory(team); sfx.whistle(); };
 function drawSelect() {
   shade('#1a1326d8');
-  text(clubMode ? 'ELIGE TU CLUB' : 'ELIGE TU PAÍS', W / 2, selectTop() - 38, 3, CREAM, 'c');
+  text(clubMode ? 'ELIGE TU CLUB' : 'ELIGE TU PAÍS', W / 2, clubMode ? clubTop() : selectTop() - 38, 3, CREAM, 'c');
 }
-const selectTop = () => Math.round((H - 8 * 32) / 2) + 28;
-const teamButtons = () => [
-  ...regions().map((r, i) => ({ x: 5 + i * 52, y: selectTop() - 19, w: 50, h: 14, label: r.label, col: i === region ? GOLD : '#8a7f9c', size: 1, act: () => { region = i; } })),
-  ...regions()[region].teams.map((t, i) => ({ x: i % 2 ? 110 : 5, y: selectTop() + (i >> 1) * 32, w: 101, h: 27, team: t, act: () => chooseTeam(t) })),
+const selectTop = () => Math.round((H - 8 * 32) / 2) + 28, clubTop = () => Math.max(28, Math.round((H - 280) / 2)); // con clubes hay continente, liga y hasta 12 equipos
+const ZONES = ['SUDAMÉRICA', 'NORTEAMÉRICA', 'EUROPA'];
+function clubButtonsAll() {
+  const y = clubTop(), zone = CLUB_REGIONS[region].zone, mine = CLUB_REGIONS.map((r, i) => ({ r, i })).filter(q => q.r.zone === zone);
+  return [
+    ...ZONES.map((z, i) => ({ x: 5 + i * 70, y: y + 21, w: 66, h: 14, label: z, col: z === zone ? '#b98af0' : '#8a7f9c', size: 1, act: () => { region = CLUB_REGIONS.findIndex(r => r.zone === z); } })),
+    ...mine.map(({ r, i }, k) => ({ x: 5 + k % 4 * 52, y: y + 40 + (k >> 2) * 17, w: 50, h: 14, label: r.label, col: i === region ? GOLD : '#8a7f9c', size: 1, act: () => { region = i; } })),
+    ...CLUB_REGIONS[region].teams.map((t, i) => ({ x: i % 2 ? 110 : 5, y: y + 78 + (i >> 1) * 32, w: 101, h: 27, team: t, act: () => chooseTeam(t) })),
+  ];
+}
+const teamButtons = () => clubMode ? clubButtonsAll() : [
+  ...REGIONS.map((r, i) => ({ x: 5 + i * 52, y: selectTop() - 19, w: 50, h: 14, label: r.label, col: i === region ? GOLD : '#8a7f9c', size: 1, act: () => { region = i; } })),
+  ...REGIONS[region].teams.map((t, i) => ({ x: i % 2 ? 110 : 5, y: selectTop() + (i >> 1) * 32, w: 101, h: 27, team: t, act: () => chooseTeam(t) })),
 ];

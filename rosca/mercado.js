@@ -29,7 +29,7 @@ function marketInit(g) { // carrera nueva, o una guardada de antes de que hubier
 }
 const newBook = () => ({ tv: 0, gate: 0, spon: 0, shirt: 0, win: 0, wages: 0, buy: 0, sell: 0, works: 0, cup: 0 });
 function openWindow(g) { // se renuevan los jugadores sin club y se olvidan las negociaciones rotas
-  const mk = g.mk, euro = CLUB_REGIONS[g.lg].label === 'EUROPA', lv = g.clubs.map(c => teamByName(c.name).level), lo = Math.min(...lv), hi = Math.max(...lv);
+  const mk = g.mk, euro = inEurope(g.lg), lv = g.clubs.map(c => teamByName(c.name).level), lo = Math.min(...lv), hi = Math.max(...lv);
   for (const p of mk.free) delete g.names[p.name]; Object.assign(mk, { free: [], offers: [], sale: [], no: [], cut: {} }); callLegends(g, hi);
   ['POR', 'DEF', 'DEF', 'DEF', 'MED', 'MED', 'MED', 'DEL', 'DEL', 'DEL'].forEach((pos, i) => { const kid = i % 3 === 2; mk.free.push(dtPlayer(g, freshName(g, euro, mk.free), 2 + i, pos, kid ? lo + rand(-9, -2) : rand(lo - 5, (lo + hi) / 2 + 1), kid ? between(17, 20) : between(26, 34))); });
 }

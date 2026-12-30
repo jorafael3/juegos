@@ -39,11 +39,11 @@ function marketOk(g) { // datos completos y con sentido
 
 // ---------- Reglas ----------
 const ownerOf = (g, id) => g.clubs.findIndex(c => c.sq.some(p => p.id === id)); // -1: jugador libre
-const findPlayer = (g, id) => g.mk.free.find(p => p.id === id) || g.clubs.flatMap(c => c.sq).find(p => p.id === id);
+const findPlayer = (g, id) => g.mk.free.find(p => p.id === id) || g.clubs.flatMap(c => c.sq).find(p => p.id === id) || abroadFind(g, id);
 const canLose = (c, p) => c.sq.length > MK.min && c.sq.filter(q => q.pos === p.pos).length > MK.need[p.pos];
 const bought = (g, p) => p.got === windowId(g); // recién llegado: no se revende en la misma ventana
 function askOf(g, i, p) { // lo que pide su club: más si es titular, y mucho más si es la figura
-  if (g.mk.cut && g.mk.cut[p.id]) return g.mk.cut[p.id]; if (i < 0) return roundK(priceOf(p) * (p.leg ? 1 : MK.sign)); const c = g.clubs[i], star = c.sq.every(q => q.q <= p.q), k = star ? 1.6 : c.xi.includes(p.id) ? 1.35 : 1.05; return roundK(priceOf(p) * (k + hashOf(p.name + g.season) % 16 / 100));
+  if (g.mk.cut && g.mk.cut[p.id]) return g.mk.cut[p.id]; if (p.ab) return abroadAsk(g, p); if (i < 0) return roundK(priceOf(p) * (p.leg ? 1 : MK.sign)); const c = g.clubs[i], star = c.sq.every(q => q.q <= p.q), k = star ? 1.6 : c.xi.includes(p.id) ? 1.35 : 1.05; return roundK(priceOf(p) * (k + hashOf(p.name + g.season) % 16 / 100));
 }
 function movePlayer(g, p, from, to) { // -1: sin club o del exterior
   if (from >= 0) { const c = g.clubs[from]; c.sq = c.sq.filter(q => q !== p); } else g.mk.free = g.mk.free.filter(q => q !== p);
@@ -53,13 +53,13 @@ function movePlayer(g, p, from, to) { // -1: sin club o del exterior
 }
 function whyNot(g, id, sum) { // motivo por el que no puedes fichar, o '' si puedes
   const mk = g.mk, p = findPlayer(g, id), i = p ? ownerOf(g, id) : -1; if (!p || i === g.me) return 'YA NO ESTÁ DISPONIBLE'; if (!windowLeft(g)) return 'EL MERCADO ESTÁ CERRADO';
-  if (mk.no.includes(id)) return 'SU CLUB YA NO QUIERE NEGOCIAR'; if (myClubOf(g).sq.length >= MK.max) return 'PLANTEL LLENO: ' + MK.max + ' JUGADORES'; if (i >= 0 && !canLose(g.clubs[i], p)) return 'SU CLUB NO TIENE REEMPLAZO'; return mk.cash[g.me] < sum ? 'NO TE ALCANZA' : '';
+  if (mk.no.includes(id)) return 'SU CLUB YA NO QUIERE NEGOCIAR'; if (myClubOf(g).sq.length >= MK.max) return 'PLANTEL LLENO: ' + MK.max + ' JUGADORES'; if (p.ab && abroadCount(g) >= ABROAD.max) return 'CUPO LLENO: ' + ABROAD.max + ' DEL EXTERIOR'; if (i >= 0 && !canLose(g.clubs[i], p)) return 'SU CLUB NO TIENE REEMPLAZO'; return mk.cash[g.me] < sum ? 'NO TE ALCANZA' : '';
 }
 const myClubOf = g => g.clubs[g.me];
 function bid(g, id, low) { // oferta por un jugador: el precio pedido, o más baja y con riesgo
   const p = findPlayer(g, id), i = p ? ownerOf(g, id) : -1, sum = p ? low ? roundK(askOf(g, i, p) * MK.low) : askOf(g, i, p) : 0, why = whyNot(g, id, sum); if (why) return { ok: false, text: why };
-  if (low && Math.random() > (i >= 0 && g.clubs[i].xi.includes(id) ? 0.3 : 0.5)) { const cut = roundK(sum * 1.14); if (!(g.mk.cut || {})[id] && cut < askOf(g, i, p) && Math.random() < 0.5) { g.mk.cut = { ...g.mk.cut, [id]: cut }; return { ok: false, text: 'CONTRAOFERTA: TE LO DEJAN EN ' + cashOf(cut) }; } g.mk.no.push(id); return { ok: false, text: 'RECHAZADA: YA NO NEGOCIAN POR ÉL' }; }
-  const mk = g.mk; mk.cash[g.me] -= sum; mk.sum.buy += sum; if (i >= 0) mk.cash[i] += sum; movePlayer(g, p, i, g.me); return { ok: true, text: p.name + ' ES TUYO POR ' + cashOf(sum) };
+  if (low && Math.random() > (p.ab ? ABROAD.no : i >= 0 && g.clubs[i].xi.includes(id) ? 0.3 : 0.5)) { const cut = roundK(sum * 1.14); if (!(g.mk.cut || {})[id] && cut < askOf(g, i, p) && Math.random() < 0.5) { g.mk.cut = { ...g.mk.cut, [id]: cut }; return { ok: false, text: 'CONTRAOFERTA: TE LO DEJAN EN ' + cashOf(cut) }; } g.mk.no.push(id); return { ok: false, text: 'RECHAZADA: YA NO NEGOCIAN POR ÉL' }; }
+  const mk = g.mk; mk.cash[g.me] -= sum; mk.sum.buy += sum; if (i >= 0) mk.cash[i] += sum; if (p.ab) abroadSign(g, p); else movePlayer(g, p, i, g.me); return { ok: true, text: p.name + ' ES TUYO POR ' + cashOf(sum) };
 }
 function whyKeep(g, p) { return !p ? 'YA NO ESTÁ' : p.leg ? 'ES UNA LEYENDA: SOLO JUEGA ESTE AÑO' : !windowLeft(g) ? 'EL MERCADO ESTÁ CERRADO' : bought(g, p) ? 'RECIÉN LLEGÓ: ESPERA AL PRÓXIMO MERCADO' : canLose(myClubOf(g), p) ? '' : myClubOf(g).sq.length <= MK.min ? 'NECESITAS AL MENOS ' + MK.min + ' JUGADORES' : 'TE QUEDARÍAS SIN ' + { POR: 'ARQUEROS', DEF: 'DEFENSAS', MED: 'MEDIOS', DEL: 'DELANTEROS' }[p.pos]; }
 function sell(g, id, sum, to) { // to: club comprador o -1 (exterior)
@@ -120,25 +120,31 @@ const forecast = (g, extra = 0) => Math.round(expected(g) - payroll(myClubOf(g))
 const signed = k => (k > 0 ? '+' : '') + cashOf(k);
 
 // ---------- Pantalla: a la izquierda se compra, a la derecha se vende ----------
-const SHOP_ORDER = ['NOTA', 'PRECIO', 'EDAD'], ROW0 = 62, shopRows = () => Math.floor((H - 96 - ROW0) / 13);
-const shop = () => dt.shop || (dt.shop = { pos: 0, ord: 0, can: false, pg: [0, 0], id: [0, 0], msg: ['', ''], good: [false, false], ask: 0 });
+const SHOP_ORDER = ['NOTA', 'PRECIO', 'EDAD'], shopTop = col => col ? 62 : 77, shopRows = col => Math.floor((H - 96 - shopTop(col)) / 13); // comprar tiene una línea más de filtros
+const shop = () => dt.shop || (dt.shop = { pos: 0, ord: 0, can: false, lg: -1, club: 0, pg: [0, 0], id: [0, 0], msg: ['', ''], good: [false, false], ask: 0 });
 function openShop(col = 0) { dt.shop = null; dtGo('dtmkt', col); }
 function shopSay(col, r) { const s = shop(); s.msg[col] = r.text; s.good[col] = r.ok; s.ask = 0; if (r.ok) sfx.star(); dtSave(); }
-function buyList() {
-  const g = dt.g, s = shop(), at = ['', ...POSITIONS, 'LEY'][s.pos], all = g.mk.free.map(p => ({ p, i: -1 })).concat(g.clubs.flatMap((c, i) => i === g.me ? [] : c.sq.map(p => ({ p, i }))));
+let buyCache = { key: '', g: null, list: [] };
+function buyList() { // se guarda armada: con todo el mundo son más de mil jugadores
+  const g = dt.g, s = shop(), key = [s.pos, s.ord, s.can, s.lg, s.club, g.mk.cash[g.me], g.season, g.round, g.me, g.nid, g.mk.free.length, myClubOf(g).sq.length, JSON.stringify(g.mk.cut || {})].join('|'); if (buyCache.g === g && buyCache.key === key) return buyCache.list;
+  const list = findBuys(g, s); buyCache = { key, g, list }; return list;
+}
+function findBuys(g, s) {
+  const club = s.club ? clubsIn(g, s.lg)[s.club - 1] : '', at = ['', ...POSITIONS, 'LEY'][s.pos], near = s.lg > -1 ? [] : (club ? [] : g.mk.free.map(p => ({ p, i: -1 }))).concat(g.clubs.flatMap((c, i) => i === g.me || (club && c.name !== club) ? [] : c.sq.map(p => ({ p, i })))), all = s.lg === -1 ? near : near.concat(abroadPlayers(g).filter(p => (s.lg === -2 || p.ab.lg === s.lg) && (!club || p.ab.team.name === club)).map(p => ({ p, i: -1 })));
   const list = all.filter(q => !at || (at === 'LEY' ? q.p.leg : q.p.pos === at)).map(q => ({ ...q, ask: askOf(g, q.i, q.p) })).filter(q => !s.can || q.ask <= g.mk.cash[g.me]); return list.sort([(a, b) => b.p.q - a.p.q || a.ask - b.ask, (a, b) => a.ask - b.ask || b.p.q - a.p.q, (a, b) => a.p.age - b.p.age || b.p.q - a.p.q][s.ord]);
 }
 function sellList() { const g = dt.g, c = myClubOf(g), rank = p => g.mk.offers.some(o => o.id === p.id) ? 0 : g.mk.sale.includes(p.id) ? 1 : 2; return c.sq.map(p => ({ p })).sort((a, b) => rank(a.p) - rank(b.p) || POSITIONS.indexOf(a.p.pos) - POSITIONS.indexOf(b.p.pos) || b.p.q - a.p.q); }
-function shopPage(col, list) { const s = shop(), n = shopRows(), pages = Math.max(1, Math.ceil(list.length / n)); s.pg[col] = clamp(s.pg[col], 0, pages - 1); return { rows: list.slice(s.pg[col] * n, s.pg[col] * n + n), pages }; }
-function shopRowBack(i, hot, c) { const y = ROW0 + i * 13; px(hot ? '#7a5f94' : c, 4, y, 208, 12); if (hot) { px(GOLD, 4, y, 208, 1); px(GOLD, 4, y + 11, 208, 1); } return y + 3; }
+function shopPage(col, list) { const s = shop(), n = shopRows(col), pages = Math.max(1, Math.ceil(list.length / n)); s.pg[col] = clamp(s.pg[col], 0, pages - 1); return { rows: list.slice(s.pg[col] * n, s.pg[col] * n + n), pages }; }
+function shopRowBack(i, hot, c, col) { const y = shopTop(col) + i * 13; px(hot ? '#7a5f94' : c, 4, y, 208, 12); if (hot) { px(GOLD, 4, y, 208, 1); px(GOLD, 4, y + 11, 208, 1); } return y + 3; }
+function shortName(s, w) { if (textWidth(s, 1) <= w) return s; while (textWidth(s + '.', 1) > w) s = s.slice(0, -1); return s + '.'; }
 function drawBuy() {
   const g = dt.g, s = shop(), mk = g.mk, cash = mk.cash[g.me], { rows, pages } = shopPage(0, buyList()), open = windowLeft(g); T2('FICHAR', 6, 8, GOLD); T1('CAJA ' + cashOf(cash), 6, 29, cash < 0 ? CORAL : MINT); T1(windowText(g), 210, 29, open ? MINT : CORAL, 'r');
-  T1('JUGADOR', 18, 54, SOFT); T1('EDAD', 104, 54, SOFT, 'c'); T1('NOTA', 126, 54, SOFT, 'c'); T1('SUELDO', 168, 54, SOFT, 'r'); T1('PIDEN', 208, 54, SOFT, 'r');
-  rows.forEach(({ p, i, ask }, k) => { const no = mk.no.includes(p.id), y = shopRowBack(k, p.id === s.id[0], k % 2 ? '#2b2040' : CARD); if (i >= 0) shieldAt(i, 6, y - 2, 9); else T1('L', 11, y, p.leg ? GOLD : TEAL, 'c'); T1(p.name, 18, y, no ? DIM : p.leg ? GOLD : CREAM); T1(p.pos, 82, y, SOFT); T1(p.age, 104, y, SOFT, 'c'); T1(p.q, 126, y, qCol(p.q), 'c'); T1(cashOf(wageOf(p)), 168, y, SOFT, 'r'); T1(no ? 'NO' : cashOf(ask), 208, y, no || ask > cash ? DIM : CREAM, 'r'); });
-  if (!rows.length) T1('NADIE CON ESE FILTRO', 108, ROW0 + 20, DIM, 'c'); const q = buyPick(), y = H - 94; card(6, y, 204, 66);
-  if (!q) { T1(s.msg[0] || 'TOCA UN JUGADOR PARA NEGOCIAR', 108, y + 16, s.msg[0] ? (s.good[0] ? MINT : CORAL) : SOFT, 'c'); T1('L: SIN CLUB. EN DORADO: LEYENDA', 108, y + 30, DIM, 'c'); T1('PÁGINA ' + (s.pg[0] + 1) + ' DE ' + pages, 108, y + 44, DIM, 'c'); return; }
-  const why = whyNot(g, q.p.id, roundK(q.ask * MK.low)), after = forecast(g, wageOf(q.p)), worst = myClubOf(g).sq.filter(p => p.pos === q.p.pos).sort((a, b) => b.q - a.q); fit(q.p.name, 11, y + 4, 120); T1(q.p.leg ? 'LEYENDA: SOLO UN AÑO' : q.i < 0 ? 'SIN CLUB' : g.clubs[q.i].name, 205, y + 7, SOFT, 'r');
-  T1(q.p.pos + ' ' + q.p.q + '. TUS ' + q.p.pos + ': ' + worst.slice(0, 5).map(p => p.q).join(' '), 11, y + 18, SOFT); T1('CON ÉL TE QUEDA ' + signed(after) + ' POR FECHA', 11, y + 27, after < 0 ? CORAL : MINT); T1(s.msg[0] || why || 'OFERTA BAJA: SI DICEN NO, YA NO NEGOCIAN', 11, y + 36, s.msg[0] || why ? (s.good[0] ? MINT : CORAL) : TEAL);
+  T1('JUGADOR', 18, 69, SOFT); T1('EDAD', 104, 69, SOFT, 'c'); T1('NOTA', 126, 69, SOFT, 'c'); T1('SUELDO', 168, 69, SOFT, 'r'); T1('PIDEN', 208, 69, SOFT, 'r');
+  rows.forEach(({ p, i, ask }, k) => { const no = mk.no.includes(p.id), y = shopRowBack(k, p.id === s.id[0], k % 2 ? '#2b2040' : CARD, 0); if (p.ab) drawFlag(p.ab.team.flag, 6, y - 2, 9, 9); else if (i >= 0) shieldAt(i, 6, y - 2, 9); else T1('L', 11, y, p.leg ? GOLD : TEAL, 'c'); T1(shortName(p.name, 62), 18, y, no ? DIM : p.leg ? GOLD : CREAM); T1(p.pos, 82, y, SOFT); T1(p.age, 104, y, SOFT, 'c'); T1(p.q, 126, y, qCol(p.q), 'c'); T1(cashOf(wageOf(p)), 168, y, SOFT, 'r'); T1(no ? 'NO' : cashOf(ask), 208, y, no || ask > cash ? DIM : CREAM, 'r'); });
+  if (!rows.length) T1('NADIE CON ESE FILTRO', 108, shopTop(0) + 20, DIM, 'c'); const q = buyPick(), y = H - 94; card(6, y, 204, 66);
+  if (!q) { T1(s.msg[0] || 'TOCA UN JUGADOR PARA NEGOCIAR', 108, y + 16, s.msg[0] ? (s.good[0] ? MINT : CORAL) : SOFT, 'c'); T1(s.lg === -1 ? 'L: SIN CLUB. EN DORADO: LEYENDA' : 'DEL EXTERIOR TIENES ' + abroadCount(g) + ' DE ' + ABROAD.max, 108, y + 30, s.lg === -1 ? DIM : GOLD, 'c'); T1('PÁGINA ' + (s.pg[0] + 1) + ' DE ' + pages, 108, y + 44, DIM, 'c'); return; }
+  const why = whyNot(g, q.p.id, roundK(q.ask * MK.low)), after = forecast(g, wageOf(q.p)), worst = myClubOf(g).sq.filter(p => p.pos === q.p.pos).sort((a, b) => b.q - a.q); fit(q.p.name, 11, y + 4, 120); T1(q.p.leg ? 'LEYENDA: SOLO UN AÑO' : q.p.ab ? q.p.ab.team.name : q.i < 0 ? 'SIN CLUB' : g.clubs[q.i].name, 205, y + 7, SOFT, 'r');
+  T1(q.p.pos + ' ' + q.p.q + '. TUS ' + q.p.pos + ': ' + worst.slice(0, 5).map(p => p.q).join(' '), 11, y + 18, SOFT); T1('CON ÉL TE QUEDA ' + signed(after) + ' POR FECHA', 11, y + 27, after < 0 ? CORAL : MINT); T1(s.msg[0] || why || (q.p.ab ? q.p.w > 1 ? 'POR VENIR A TU LIGA PIDE ' + Math.round((q.p.w - 1) * 100) + '% MÁS DE SUELDO' : 'INCLUYE EL PASE INTERNACIONAL' : 'OFERTA BAJA: SI DICEN NO, YA NO NEGOCIAN'), 11, y + 36, s.msg[0] ? (s.good[0] ? MINT : CORAL) : why ? CORAL : TEAL);
 }
 const buyPick = () => { const s = shop(); return s.id[0] ? buyList().find(q => q.p.id === s.id[0]) : null; };
 const pager = (col, pages) => [['<', -1, 180], ['>', 1, 196]].map(([label, d, x]) => ({ x, y: 38, w: 14, h: 13, label, col: LILAC, size: 1, act: () => { const s = shop(); s.pg[col] = (s.pg[col] + d + pages) % pages; } }));
@@ -146,7 +152,7 @@ const shopBack = () => ({ x: 6, y: H - 24, w: 204, h: 20, label: 'OFICINA', col:
 function shopTap(col, id) { const s = shop(); s.id[col] = s.id[col] === id ? 0 : id; s.msg[col] = ''; s.ask = 0; }
 function buyButtons() {
   const g = dt.g, s = shop(), { rows, pages } = shopPage(0, buyList()), q = buyPick(), f = (x, w, label, act, on) => ({ x, y: 38, w, h: 13, label, col: on ? GOLD : TEAL, size: 1, act: () => { act(); s.pg[0] = 0; s.id[0] = 0; s.msg[0] = ''; } });
-  const list = [f(6, 48, ['TODOS', ...POSITIONS, 'LEYENDAS'][s.pos], () => { s.pos = (s.pos + 1) % 6; }, s.pos), f(56, 62, 'POR ' + SHOP_ORDER[s.ord], () => { s.ord = (s.ord + 1) % 3; }), f(120, 58, 'ME ALCANZA', () => { s.can = !s.can; }, s.can), ...pager(0, pages), ...rows.map((r, k) => ({ x: 4, y: ROW0 + k * 13, w: 208, h: 13, ghost: true, act: () => shopTap(0, r.p.id) })), shopBack()];
+  const list = [f(6, 48, ['TODOS', ...POSITIONS, 'LEYENDAS'][s.pos], () => { s.pos = (s.pos + 1) % 6; }, s.pos), f(56, 62, 'POR ' + SHOP_ORDER[s.ord], () => { s.ord = (s.ord + 1) % 3; }), f(120, 58, 'ME ALCANZA', () => { s.can = !s.can; }, s.can), ...findButtons(), ...pager(0, pages), ...rows.map((r, k) => ({ x: 4, y: shopTop(0) + k * 13, w: 208, h: 13, ghost: true, act: () => shopTap(0, r.p.id) })), shopBack()];
   if (q) { const go = low => { const r = bid(g, q.p.id, low); shopSay(0, r); if (r.ok) s.id[0] = 0; }, low = roundK(q.ask * MK.low); if (!whyNot(g, q.p.id, q.ask)) list.push({ x: 10, y: H - 48, w: 96, h: 16, label: 'PAGAR ' + cashOf(q.ask), col: GOLD, size: 1, act: () => go(false) }); if (!whyNot(g, q.p.id, low)) list.push({ x: 110, y: H - 48, w: 96, h: 16, label: 'OFRECER ' + cashOf(low), col: LILAC, size: 1, act: () => go(true) }); }
   return list;
 }
@@ -154,13 +160,13 @@ const sellPick = () => { const s = shop(), p = s.id[1] ? byId(myClubOf(dt.g), s.
 function drawSell() {
   const g = dt.g, s = shop(), mk = g.mk, c = myClubOf(g), { rows, pages } = shopPage(1, sellList()), per = forecast(g); T2('VENDER', 6, 8, GOLD); T1('PLANTEL ' + c.sq.length + '/' + MK.max, 6, 29, SOFT); T1('SUELDOS ' + cashOf(payroll(c)) + ' POR FECHA', 210, 29, SOFT, 'r'); T1('TE QUEDA ' + signed(per) + ' POR FECHA', 6, 42, per < 0 ? CORAL : MINT);
   T1('JUGADOR', 26, 54, SOFT); T1('EDAD', 104, 54, SOFT, 'c'); T1('NOTA', 126, 54, SOFT, 'c'); T1('SUELDO', 168, 54, SOFT, 'r'); T1('VALE', 208, 54, SOFT, 'r');
-  rows.forEach(({ p }, k) => { const o = mk.offers.find(q => q.id === p.id), on = mk.sale.includes(p.id), y = shopRowBack(k, p.id === s.id[1], o ? '#245044' : on ? CARD2 : k % 2 ? '#2b2040' : CARD); T1(p.pos, 7, y, c.xi.includes(p.id) ? GOLD : DIM); T1(p.name, 26, y, p.leg ? GOLD : p.mad ? '#e8976a' : bought(g, p) ? TEAL : CREAM); T1(p.age, 104, y, SOFT, 'c'); T1(p.q, 126, y, qCol(p.q), 'c'); T1(cashOf(wageOf(p)), 168, y, SOFT, 'r'); T1((o ? 'DAN ' : '') + cashOf(o ? o.sum : priceOf(p)), 208, y, o ? MINT : on ? GOLD : CREAM, 'r'); });
+  rows.forEach(({ p }, k) => { const o = mk.offers.find(q => q.id === p.id), on = mk.sale.includes(p.id), y = shopRowBack(k, p.id === s.id[1], o ? '#245044' : on ? CARD2 : k % 2 ? '#2b2040' : CARD, 1); T1(p.pos, 7, y, c.xi.includes(p.id) ? GOLD : DIM); T1(p.name, 26, y, p.leg ? GOLD : p.mad ? '#e8976a' : bought(g, p) ? TEAL : CREAM); T1(p.age, 104, y, SOFT, 'c'); T1(p.q, 126, y, qCol(p.q), 'c'); T1(cashOf(wageOf(p)), 168, y, SOFT, 'r'); T1((o ? 'DAN ' : '') + cashOf(o ? o.sum : priceOf(p)), 208, y, o ? MINT : on ? GOLD : CREAM, 'r'); });
   const p = sellPick(), y = H - 94; card(6, y, 204, 66); if (!p) { T1(s.msg[1] || 'TOCA UN JUGADOR PARA VENDERLO', 108, y + 16, s.msg[1] ? (s.good[1] ? MINT : CORAL) : SOFT, 'c'); T1('PUESTO EN DORADO: ES TITULAR', 108, y + 30, DIM, 'c'); T1('PÁGINA ' + (s.pg[1] + 1) + ' DE ' + pages, 108, y + 44, DIM, 'c'); return; }
   const o = mk.offers.find(q => q.id === p.id), why = whyKeep(g, p); fit(p.name, 11, y + 4, 120); T1(mk.sale.includes(p.id) ? 'EN VENTA' : '', 205, y + 7, GOLD, 'r'); T1('VALE ' + cashOf(priceOf(p)) + ' - COBRA ' + cashOf(wageOf(p)) + ' POR FECHA', 11, y + 18, SOFT);
-  T1(o ? buyerName(g, o) + ' OFRECE ' + cashOf(o.sum) : 'SIN OFERTAS POR AHORA', 11, y + 27, o ? MINT : DIM); T1(s.msg[1] || why || (o ? o.final ? 'ES SU ÚLTIMA OFERTA' : 'PIDE MÁS, PERO SE PUEDEN IR' : 'EN VENTA PAGAN MÁS, PERO HAY QUE ESPERAR'), 11, y + 36, s.msg[1] || why ? (s.good[1] ? MINT : CORAL) : TEAL);
+  T1(o ? buyerName(g, o) + ' OFRECE ' + cashOf(o.sum) : 'SIN OFERTAS POR AHORA', 11, y + 27, o ? MINT : DIM); T1(s.msg[1] || why || (o ? o.final ? 'ES SU ÚLTIMA OFERTA' : 'PIDE MÁS, PERO SE PUEDEN IR' : 'EN VENTA PAGAN MÁS, PERO HAY QUE ESPERAR'), 11, y + 36, s.msg[1] ? (s.good[1] ? MINT : CORAL) : why ? CORAL : TEAL);
 }
 function sellButtons() {
-  const g = dt.g, s = shop(), { rows, pages } = shopPage(1, sellList()), p = sellPick(), o = p && g.mk.offers.find(q => q.id === p.id), list = [...pager(1, pages), ...rows.map((r, k) => ({ x: 4, y: ROW0 + k * 13, w: 208, h: 13, ghost: true, act: () => shopTap(1, r.p.id) })), shopBack()];
+  const g = dt.g, s = shop(), { rows, pages } = shopPage(1, sellList()), p = sellPick(), o = p && g.mk.offers.find(q => q.id === p.id), list = [...pager(1, pages), ...rows.map((r, k) => ({ x: 4, y: shopTop(1) + k * 13, w: 208, h: 13, ghost: true, act: () => shopTap(1, r.p.id) })), shopBack()];
   if (!p || whyKeep(g, p)) return list; const b = (i, label, col, act) => list.push({ x: i ? 110 : 10, y: H - 48, w: 96, h: 16, label, col, size: 1, act }), done = r => { shopSay(1, r); if (r.ok) s.id[1] = 0; };
   if (o) { const all = offerButtons(g, o, r => { shopSay(1, r); if (!byId(myClubOf(g), p.id)) s.id[1] = 0; }), w = Math.floor(198 / all.length); all.forEach(([label, col, act], i) => list.push({ x: 10 + i * w, y: H - 48, w: w - 3, h: 16, label, col, size: 1, act })); return list; }
   b(0, g.mk.sale.includes(p.id) ? 'QUITAR DE VENTA' : 'PONER EN VENTA', TEAL, () => shopSay(1, toggleSale(g, p.id)));

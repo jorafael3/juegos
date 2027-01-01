@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">ROSCA</string>
+    <string name="title_activity_main">ROSCA</string>
+    <string name="package_name">com.rosca.futbol</string>
+    <string name="custom_url_scheme">com.rosca.futbol</string>
+</resources>

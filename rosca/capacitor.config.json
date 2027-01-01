@@ -1,0 +1,8 @@
+{
+  "appId": "com.rosca.futbol",
+  "appName": "ROSCA",
+  "webDir": "www",
+  "android": {
+    "backgroundColor": "#14101f"
+  }
+}

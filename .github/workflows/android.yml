@@ -1,11 +1,17 @@
-name: Build APK
+name: Build APK ROSCA
 
 # Compila el APK de ROSCA en la nube (sin instalar nada en tu PC).
+# El juego vive en la subcarpeta rosca/, por eso todos los pasos corren ahi.
 # Se dispara al hacer push, o a mano desde la pestana Actions de GitHub.
 on:
   push:
     branches: [master, main]
+    paths: ['rosca/**', '.github/workflows/android.yml']
   workflow_dispatch:
+
+defaults:
+  run:
+    working-directory: rosca
 
 jobs:
   apk:
@@ -40,4 +46,4 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: rosca-apk
-          path: android/app/build/outputs/apk/debug/app-debug.apk
+          path: rosca/android/app/build/outputs/apk/debug/app-debug.apk

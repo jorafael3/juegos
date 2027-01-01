@@ -14,13 +14,13 @@ const enCol = v => v >= 80 ? MINT : v >= 62 ? GOLD : CORAL, qCol = v => v >= 82 
 const FORM_COL = { g: '#2f9a55', e: '#8a7f9c', p: '#c8402f' };
 
 // ---------- Entrada al modo ----------
-function dtChosen(team) { dt.pick = false; dt.g = newCareer(team, region); dt.g.news = ['BIENVENIDO, PROFE. REVISA EL PLANTEL ANTES DE DEBUTAR']; dtSave(); sfx.whistle(); dtGo('dthub'); }
+function dtChosen(team) { dt.pick = false; dt.g = newCareer(team, region); dt.g.coach.name = dt.name; dt.g.news = ['BIENVENIDO, ' + dt.name + '. REVISA EL PLANTEL ANTES DE DEBUTAR']; dtSave(); sfx.whistle(); dtGo('dthub'); }
 function dtGo(mode, col = 0) { if (mode === 'dthub' && dt.g && dt.g.fired) { mode = 'dtfired'; sfx.over(); } Object.assign(dt, { say: null, col, sel: -1, note: '', ask: '' }); setMode(mode); }
 
 // ---------- Oficina ----------
 function drawOffice() {
   const g = dt.g, c = myClub(), t = table(g), place = t.findIndex(q => q.i === g.me) + 1, tie = cupTie(g), f = tie ? [tie.h, tie.a] : myFixture(g), final = tie && g.cup.stage === 3;
-  T2('OFICINA', 6, 8, GOLD); shieldAt(g.me, 6, 30, 20); fit(c.name, 32, 31, 180);
+  T1('DT', 6, 6, SOFT); T1(coachName(g), 6, 14, GOLD); shieldAt(g.me, 6, 30, 20); fit(c.name, 32, 31, 180);
   T1('TEMPORADA ' + g.season + '  -  FECHA ' + (g.round + 1) + ' DE ' + g.fix.length + '  -  MEDIA ' + clubMedia(c), 32, 45, SOFT);
   card(6, 58, 204, 58); T1(tie ? 'COPA: ' + CUP.names[g.cup.stage] : 'PRÓXIMO PARTIDO', 12, 63, GOLD);
   const home = f[0] === g.me, rv = home ? f[1] : f[0], r = g.clubs[rv], rp = t.findIndex(q => q.i === rv) + 1; T1(final ? 'CANCHA NEUTRAL' : home ? 'DE LOCAL' : 'DE VISITA', 204, 63, final ? GOLD : home ? MINT : CORAL, 'r');
@@ -29,10 +29,10 @@ function drawOffice() {
   card(6, 122, 204, 42); T1('LA DIRECTIVA PIDE', 12, 127, GOLD); T1(trustText(g.coach.trust), 158, 127, trustCol(g.coach.trust), 'r'); trustBar(162, 127, 42); if (g.coach.ult) T1(ultText(g.coach.ult), 12, 143, CORAL); T1(goalText(g), 12, 135);
   const ok = place <= g.goal; T1(g.round ? 'VAS ' + place + ' DE ' + g.clubs.length + (ok ? ': CUMPLIENDO' : ': HAY QUE MEJORAR') : 'EMPIEZA LA LIGA', 12, 153, !g.round ? SOFT : ok ? MINT : CORAL);
   (t[place - 1].form.slice(-5)).forEach((w, i) => { px(FORM_COL[w], 154 + i * 10, 149, 9, 9); T1(w, 158.5 + i * 10, 151, CREAM, 'c'); });
-  const cash = g.mk.cash[g.me], per = forecast(g); card(6, 170, 204, 26); T1('CAJA ' + cashOf(cash), 12, 175, cash < 0 ? CORAL : GOLD); T1(signed(per) + ' POR FECHA', 204, 175, per < 0 ? CORAL : MINT, 'r'); T1('MERCADO ' + windowText(g), 12, 186, windowLeft(g) ? MINT : SOFT);
+  card(6, 170, 204, 26); T1('PARA FICHAR: ' + cashOf(boardLimit(g)), 12, 175, boardLimit(g) ? GOLD : CORAL); if (windowLeft(g)) T1('PEDIDOS ' + asksLeft(g) + ' DE ' + ASK.max, 204, 175, asksLeft(g) ? MINT : DIM, 'r'); T1('MERCADO ' + windowText(g), 12, 186, windowLeft(g) ? MINT : SOFT);
   let y = 202; const tired = c.xi.filter(id => id !== null && byId(c, id).en < 78).length, out = c.sq.filter(p => p.inj || p.sus);
   const lines = [...g.news]; if (tired) lines.push(tired + (tired === 1 ? ' TITULAR CANSADO' : ' TITULARES CANSADOS')); if (out.length) lines.push('FUERA: ' + out.map(p => p.name + ' ' + Math.max(p.inj, p.sus)).join(', '));
-  if (!g.mk.cl.spon) lines.push('FALTA ELEGIR PATROCINADOR: ENTRA A CLUB'); if (home || final) { const cr = crowdNext(g); lines.push('SE ESPERAN ' + people(cr.n) + ' PERSONAS' + (cr.wet ? ', CON LLUVIA' : '')); }
+  if (home || final) { const cr = crowdNext(g); lines.push('SE ESPERAN ' + people(cr.n) + ' PERSONAS' + (cr.wet ? ', CON LLUVIA' : '')); }
   if (g.last && g.last.head) lines.unshift('"' + g.last.head + '"');
   const room = Math.floor((H - 92 - y) / 8); lines.flatMap(l => wrapText(l, 1, 202)).slice(0, room).forEach((l, i) => T1(l, 7, y + i * 8, i === 0 && g.last ? CREAM : SOFT));
   if (dt.note) T1(dt.note, 108, H - 9, CORAL, 'c');
@@ -40,7 +40,7 @@ function drawOffice() {
 function officeButtons() {
   const y = H - 88; return [
     { x: 11, y: 104, w: 194, h: 11, label: 'VER INFORME DEL RIVAL', col: TEAL, size: 1, act: openSpy },
-    { x: 6, y, w: 135, h: 26, label: cupTie(dt.g) ? 'JUGAR COPA' : 'JUGAR FECHA', col: GOLD, size: 2, act: startDtMatch }, { x: 144, y, w: 66, h: 26, label: 'CLUB', col: dt.g.mk.cl.spon ? LILAC : MINT, size: 2, act: () => dtGo('dtclub') },
+    { x: 6, y, w: 204, h: 26, label: cupTie(dt.g) ? 'JUGAR COPA' : 'JUGAR FECHA', col: GOLD, size: 2, act: startDtMatch },
     { x: 6, y: y + 31, w: 66, h: 22, label: 'PLANTEL', col: TEAL, size: 2, act: () => dtGo('dtteam') }, { x: 75, y: y + 31, w: 66, h: 22, label: 'TÁCTICA', col: TEAL, size: 2, act: () => dtGo('dtteam', 1) },
     { x: 144, y: y + 31, w: 66, h: 22, label: 'MERCADO', col: dt.g.mk.offers.length ? MINT : LILAC, size: 2, act: () => openShop(dt.g.mk.offers.length ? 1 : 0) },
     { x: 144, y: y + 58, w: 66, h: 14, label: 'COPA', col: cupTie(dt.g) ? MINT : LILAC, size: 1, act: () => dtGo('dtcup') },
@@ -330,9 +330,10 @@ const DT = { // modo: [columna A, columna B] con [dibujo, botones, nombre corto 
   dtcupres: [[drawCupResult, cupBack, 'RESULTADO'], [drawCup, none, 'CUADRO']],
   dtmsg: [[drawDesk, deskButtons, 'MENSAJES'], [drawCoach, coachButtons, 'PERFIL']],
   dtfired: [[drawFired, firedButtons, 'OFERTAS'], [drawCoach, coachButtons, 'PERFIL']],
+  dtname: [[drawName, nameButtons, 'NOMBRE']],
   dtslots: [[drawCareers, careerButtons, 'CARRERAS']],
   dtclub: [[drawClub, clubButtons, 'CLUB'], [drawMoney, none, 'CUENTAS']],
-  dtmkt: [[drawBuy, buyButtons, 'FICHAR'], [drawSell, sellButtons, 'VENDER']],
+  dtmkt: [[drawBuy, buyButtons, 'PEDIR'], [drawSell, sellButtons, 'VENTAS']],
   dtmatch: [[drawMatch, () => [...(panelOn(0) ? panelButtons() : []), ...matchButtons()], 'CANCHA'], [() => panelOn(1) ? drawPanel() : drawStats(), () => panelOn(1) ? panelButtons() : [], 'DATOS']],
   dtres: [[drawResult, resultButtons, 'RESULTADO'], [drawStandings, none, 'TABLA']],
   dtneta: [[drawNetResult, netResultButtons, 'RESULTADO'], [drawStats, none, 'DATOS']],

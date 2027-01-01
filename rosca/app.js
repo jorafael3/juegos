@@ -31,6 +31,7 @@ function dtBack(home, sure) {
   if (m === 'dtmatch') { if (dt.panel && !dtWide() && live()) togglePanel(); else sure(); }
   else if (m === 'dtteam' && dt.g.net && !live()) sure(); // en red, LISTO es una decisión: atrás no la toma por ti
   else if (m === 'dtteam') leavePlan();
+  else if (m === 'dtname' && dt.slots.some(s => s.g || s.broken)) openDt();
   else if (m === 'dtres') resultButtons()[0].act(); // su único camino es CONTINUAR
   else if (m === 'dtmsg') dtGo(dt.g.sum ? 'dtend' : 'dthub');
   else if (['dtspy', 'dtcup', 'dtcupres', 'dtclub', 'dtmkt'].includes(m)) dtGo('dthub');

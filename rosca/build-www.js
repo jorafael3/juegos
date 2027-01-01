@@ -8,7 +8,7 @@ const WEB = [
   'icon-192.png', 'icon-512.png', 'icon-maskable.png',
   'players.js', 'teams.js', 'ligas.js', 'clubs.js', 'weather.js', 'story.js', 'squad.js',
   'save.js', 'modes.js', 'keeper.js', 'red.js', 'dt.js', 'mercado.js', 'exterior.js',
-  'club.js', 'copa.js', 'despacho.js', 'directiva.js', 'rivales.js', 'carreras.js',
+  'club.js', 'copa.js', 'despacho.js', 'directiva.js', 'rivales.js', 'carreras.js', 'pedidos.js',
   'dtred.js', 'estadio.js', 'dtui.js', 'app.js', 'game.js',
 ];
 

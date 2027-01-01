@@ -233,7 +233,7 @@ function scorers(g, n) { return g.clubs.flatMap((c, i) => c.sq.filter(p => p.goa
 function headline(g) {
   const l = g.last, me = l.h === g.me ? 0 : 1, a = l.score[me], b = l.score[1 - me], rv = g.clubs[me ? l.h : l.a].name, star = l.ev.filter(e => e.k === 'goal' && e.s === me).map(e => e.name), hat = star.find(n => star.filter(q => q === n).length > 2);
   if (hat) return hat + ' METIÓ TRES Y SE LLEVÓ EL BALÓN'; if (a - b >= 3) return pick(['BAILE COMPLETO ANTE ' + rv, 'GOLEADA QUE HACE SOÑAR']); if (b - a >= 3) return pick(['NOCHE PARA OLVIDAR ANTE ' + rv, 'LA HINCHADA PIDE EXPLICACIONES']);
-  if (a > b) return pick(['TRES PUNTOS QUE VALEN ORO', 'EL DT ACERTÓ CON EL PLAN', rv + ' SE FUE CON LAS MANOS VACÍAS']); if (a < b) return pick(['FALTÓ PUNTERÍA Y SOBRÓ SUSTO', rv + ' FUE MÁS PRÁCTICO', 'EL DT BAJO LA LUPA']);
+  if (a > b) return pick(['TRES PUNTOS QUE VALEN ORO', coachName(g) + ' ACERTÓ CON EL PLAN', rv + ' SE FUE CON LAS MANOS VACÍAS']); if (a < b) return pick(['FALTÓ PUNTERÍA Y SOBRÓ SUSTO', rv + ' FUE MÁS PRÁCTICO', coachName(g) + ', BAJO LA LUPA']);
   return a ? pick(['EMPATE CON SABOR A POCO', 'REPARTO DE PUNTOS ENTRETENIDO']) : 'CERO A CERO PARA DORMIR LA SIESTA';
 }
 function closeSeason(g) { // balance, y la plantilla cumple un año

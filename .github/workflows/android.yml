@@ -28,8 +28,10 @@ jobs:
           distribution: temurin
           java-version: 17
 
-      - name: Configurar Android SDK
-        uses: android-actions/setup-android@v3
+      # ubuntu-latest ya trae el Android SDK preinstalado (ANDROID_HOME).
+      # Solo aceptamos licencias por si Gradle necesita bajar algun componente.
+      - name: Aceptar licencias del SDK
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses || true
 
       - name: Instalar dependencias
         run: npm install

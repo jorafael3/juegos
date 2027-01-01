@@ -68,7 +68,7 @@ function takeJob(g, j) { // devuelve la carrera que sigue: la misma si no cambia
     const old = myClubOf(g), mk = g.mk; for (const p of old.sq) { p.mad = 0; } g.me = i; mk.cash[i] = moveCash(g, i); Object.assign(mk, { offers: [], sale: [], no: [], cut: {}, ask: null, red: 0, req: 0, alt: 0, last: null, sum: newBook() }); setGoal(g); clubInit(g); g.last = null; repairXI(myClubOf(g));
     if (g.cup) { g.cup.last = null; g.cup.out = g.cup.ties.findIndex((t, k) => k < g.cup.stage && t.some(q => (q.h === i || q.a === i) && q.w !== i)); g.news = cupSkip(g); } else g.news = [];
   } else { w = newCareer(teamOf(j), j.lg); Object.assign(w, { season: g.season + (g.round > 0 ? 1 : 0), hist: g.hist, coach: g.coach }); } // si la liga ya iba en marcha, la nueva es la del año siguiente
-  delete w.sum; delete w.fired; w.jobs = []; boardInit(w); w.coach.jobs.push({ name: j.name, from: w.season }); w.news = ['BIENVENIDO A ' + j.name + ', ' + coachName(g), ...w.news]; return w;
+  delete w.sum; delete w.fired; w.train = newTrain(); w.jobs = []; boardInit(w); w.coach.jobs.push({ name: j.name, from: w.season }); w.news = ['BIENVENIDO A ' + j.name + ', ' + coachName(g), ...w.news]; return w;
 }
 const deskCount = g => (g.mk.ask ? 1 : 0) + g.mk.offers.length + g.jobs.length;
 

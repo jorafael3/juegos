@@ -1,15 +1,15 @@
 'use strict';
 /* Service worker de ROSCA: guarda el juego para que abra sin conexion una vez instalado.
    Al cambiar archivos, sube VER (y el ?v= de index.html) para que se recache todo. */
-const VER = 'rosca-v68';
+const VER = 'rosca-v69';
 // Mismos archivos (y versiones) que carga index.html, para que la cache sea exacta
-const V = 68;
+const V = 69;
 const ASSETS = [
   './', './index.html', './manifest.json',
   './icon-192.png', './icon-512.png', './icon-maskable.png',
   'players.js', 'teams.js', 'ligas.js', 'clubs.js', 'weather.js', 'story.js', 'squad.js',
   'save.js', 'modes.js', 'keeper.js', 'red.js', 'dt.js', 'mercado.js', 'exterior.js',
-  'club.js', 'copa.js', 'despacho.js', 'directiva.js', 'rivales.js', 'carreras.js', 'pedidos.js',
+  'club.js', 'copa.js', 'despacho.js', 'directiva.js', 'rivales.js', 'carreras.js', 'pedidos.js', 'entreno.js',
   'dtred.js', 'estadio.js', 'dtui.js', 'app.js', 'game.js',
 ].map(p => p.endsWith('.js') ? `${p}?v=${V}` : p);
 

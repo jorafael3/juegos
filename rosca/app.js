@@ -34,7 +34,7 @@ function dtBack(home, sure) {
   else if (m === 'dtname' && dt.slots.some(s => s.g || s.broken)) openDt();
   else if (m === 'dtres') resultButtons()[0].act(); // su único camino es CONTINUAR
   else if (m === 'dtmsg') dtGo(dt.g.sum ? 'dtend' : 'dthub');
-  else if (['dtspy', 'dtcup', 'dtcupres', 'dtclub', 'dtmkt'].includes(m)) dtGo('dthub');
+  else if (['dtspy', 'dttrain', 'dtcup', 'dtcupres', 'dtclub', 'dtmkt'].includes(m)) dtGo('dthub');
   else home();
 }
 function drawLeave() {

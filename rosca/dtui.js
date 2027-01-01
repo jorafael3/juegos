@@ -40,7 +40,7 @@ function drawOffice() {
 function officeButtons() {
   const y = H - 88; return [
     { x: 11, y: 104, w: 194, h: 11, label: 'VER INFORME DEL RIVAL', col: TEAL, size: 1, act: openSpy },
-    { x: 6, y, w: 204, h: 26, label: cupTie(dt.g) ? 'JUGAR COPA' : 'JUGAR FECHA', col: GOLD, size: 2, act: startDtMatch },
+    { x: 6, y, w: 135, h: 26, label: cupTie(dt.g) ? 'JUGAR COPA' : 'JUGAR FECHA', col: GOLD, size: 2, act: startDtMatch }, { x: 144, y, w: 66, h: 26, label: 'ENTRENO', sub: PLANS[dt.g.train.plan].name, col: MINT, size: 1, act: () => dtGo('dttrain') },
     { x: 6, y: y + 31, w: 66, h: 22, label: 'PLANTEL', col: TEAL, size: 2, act: () => dtGo('dtteam') }, { x: 75, y: y + 31, w: 66, h: 22, label: 'TÁCTICA', col: TEAL, size: 2, act: () => dtGo('dtteam', 1) },
     { x: 144, y: y + 31, w: 66, h: 22, label: 'MERCADO', col: dt.g.mk.offers.length ? MINT : LILAC, size: 2, act: () => openShop(dt.g.mk.offers.length ? 1 : 0) },
     { x: 144, y: y + 58, w: 66, h: 14, label: 'COPA', col: cupTie(dt.g) ? MINT : LILAC, size: 1, act: () => dtGo('dtcup') },
@@ -236,7 +236,7 @@ function drawResult() {
   rows.forEach((r, s) => r.slice(0, 7).forEach((e, i) => T1((s ? '' : e.min + "' ") + e.name + (e.k === 'red' ? ' ROJA' : e.k === 'injury' ? ' LESIÓN' : '') + (s ? ' ' + e.min + "'" : ''), s ? 208 : 8, y + i * 8, e.k === 'goal' ? CREAM : CORAL, s ? 'r' : 'l')));
   y += max * 8 + 4; if (crowdLine(l)) { T1(crowdLine(l), 108, y, MINT, 'c'); y += 10; } px('#f1e8d2', 6, y, 204, 23); T1('DIARIO LA ROSCA', 108, y + 4, '#6d6272', 'c'); T1(l.head, 108, y + 13, '#2a2233', 'c'); y += 30;
   T1('OTROS RESULTADOS', 8, y, GOLD); y += 9; g.fix[l.round].forEach(([a, b], k) => { if (a === g.me || b === g.me || y > H - 34) return; const [p, q] = g.res[l.round][k]; T1(g.clubs[a].name, 94, y, SOFT, 'r'); T1(p + '-' + q, 108, y, CREAM, 'c'); T1(g.clubs[b].name, 122, y, SOFT); y += 9; });
-  g.news.slice(0, 3).forEach(n => { if (y < H - 32) T1(n, 8, y + 3, n.startsWith('OFERTA') || n.startsWith('CUMPLISTE') ? MINT : CORAL); y += 9; });
+  g.news.slice(0, 3).forEach(n => { if (y < H - 32) T1(n, 8, y + 3, n.startsWith('OFERTA') || n.startsWith('CUMPLISTE') || n.includes('MEJORÓ') ? MINT : CORAL); y += 9; });
 }
 const resultButtons = () => [{ x: 6, y: H - 24, w: 204, h: 20, label: seasonOver(dt.g) ? 'FIN DE TEMPORADA' : 'CONTINUAR', col: GOLD, size: 2, act: () => { if (seasonOver(dt.g)) { closeSeason(dt.g); dtSave(); if (dt.g.sum.place === 1) { sfx.goal(); sfx.star(); } dtGo('dtend'); } else dtGo('dthub'); } }];
 function drawSeasonEnd() {
@@ -330,6 +330,7 @@ const DT = { // modo: [columna A, columna B] con [dibujo, botones, nombre corto 
   dtcupres: [[drawCupResult, cupBack, 'RESULTADO'], [drawCup, none, 'CUADRO']],
   dtmsg: [[drawDesk, deskButtons, 'MENSAJES'], [drawCoach, coachButtons, 'PERFIL']],
   dtfired: [[drawFired, firedButtons, 'OFERTAS'], [drawCoach, coachButtons, 'PERFIL']],
+  dttrain: [[drawTrain, trainButtons, 'PLAN'], [drawStar, starButtons, 'APARTE']],
   dtname: [[drawName, nameButtons, 'NOMBRE']],
   dtslots: [[drawCareers, careerButtons, 'CARRERAS']],
   dtclub: [[drawClub, clubButtons, 'CLUB'], [drawMoney, none, 'CUENTAS']],

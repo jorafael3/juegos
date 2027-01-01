@@ -95,7 +95,7 @@ function newCareer(team, at = -1) { // at: liga elegida, porque un club puede es
   g.clubs = CLUB_REGIONS[lg].teams.map(t => ({ name: t.name, sq: dtSquad(g, t, inEurope(lg)), form: '4-4-2', tac: [1, 1, hashOf(t.name) % 3], xi: [] }));
   g.me = CLUB_REGIONS[lg].teams.indexOf(team); g.clubs[g.me].tac = [1, 1, 0];
   for (const c of g.clubs) { const b = bestForm(c); c.form = b.f; c.xi = b.xi; }
-  startSeason(g); marketInit(g); newCup(g); newCoach(g); return g;
+  startSeason(g); marketInit(g); newCup(g); newCoach(g); g.train = newTrain(); return g;
 }
 function startSeason(g) {
   const n = g.clubs.length, order = shuffle([...Array(n).keys()]), first = [], turn = Array(n).fill(0); // turn: positivo si viene de jugar de local
@@ -124,14 +124,14 @@ const myFixture = g => g.fix[g.round] && g.fix[g.round].find(f => f.includes(g.m
 
 // ---------- Partido ----------
 function makeSide(c) { return { c, form: c.form, tac: [...c.tac], xi: c.xi.map(id => id === null ? null : byId(c, id)), off: [], subs: 0, goals: 0, shots: 0, on: 0, poss: 0, yel: {}, use: [[0, 0, 0], [0, 0, 0], [0, 0, 0]] }; }
-function newMatch(g, [h, a]) { const m = { h, a, t: [makeSide(g.clubs[h]), makeSide(g.clubs[a])], tick: 0, s: 0, z: 1, p: -1, prev: null, ev: [], vis: null, stolen: false, long: false }; if (g.coach && !g.net) prepare(g, m); m.p = holder(m, 0, 1); m.vis = { s: 0, x: 0, y: 0.5, p: m.p }; return m; }
+function newMatch(g, [h, a]) { const m = { h, a, t: [makeSide(g.clubs[h]), makeSide(g.clubs[a])], tick: 0, s: 0, z: 1, p: -1, prev: null, ev: [], vis: null, stolen: false, long: false }; if (g.coach && !g.net) { prepare(g, m); readyUp(g, m); } m.p = holder(m, 0, 1); m.vis = { s: 0, x: 0, y: 0.5, p: m.p }; return m; }
 const minuteOf = m => Math.min(90, Math.floor(m.tick / 3) + 1);
 const benchOf = side => side.c.sq.filter(p => canPlay(p) && !side.xi.includes(p) && !side.off.includes(p));
 function linesOf(side) { // fuerza de cada línea ahora mismo
   const pos = formPos(side.form), f = FORMS[side.form], sum = [0, 0, 0, 0], n = [0, 0, 0, 0]; let gone = 0;
   side.xi.forEach((p, i) => { const k = POSITIONS.indexOf(pos[i]); if (!p) { gone++; return; } sum[k] += value(p, pos[i]); n[k]++; });
-  const avg = k => n[k] ? sum[k] / n[k] : 45, lost = gone * 2.2;
-  return { gk: avg(0), d: avg(1) + (f[0] - 4) * 2 - lost, m: avg(2) + (f[1] - 4) * 1.6 - lost, a: avg(3) + (f[2] - 2) * 2 - lost };
+  const avg = k => n[k] ? sum[k] / n[k] : 45, lost = gone * 2.2, { gk = 0, d = 0, m = 0, a = 0 } = side.plus || {}; // plus: lo que entrenaste
+  return { gk: avg(0) + gk, d: avg(1) + (f[0] - 4) * 2 - lost + d, m: avg(2) + (f[1] - 4) * 1.6 - lost + m, a: avg(3) + (f[2] - 2) * 2 - lost + a };
 }
 const HOLD = [{ POR: 0.5, DEF: 4, MED: 1, DEL: 0.1 }, { POR: 0, DEF: 1, MED: 4, DEL: 0.8 }, { POR: 0, DEF: 0.35, MED: 1.8, DEL: 4 }];
 function choose(side, weight, not) { // índice de un jugador al azar, con pesos
@@ -157,7 +157,7 @@ function step(m) { // una jugada; devuelve lo ocurrido si es importante
   if (m.tick === SIM.ticks / 2 + 1 && !m.half) { m.half = true; kickOff(m, 1); return log(m, 'half', 0); }
   if (m.tick > SIM.ticks) { m.done = true; if (m.cup && m.t[0].goals === m.t[1].goals) shootout(m); return log(m, 'end', 0); }
   const A = m.t[m.s], o = 1 - m.s, B = m.t[o], z = m.z, home = (m.s === 0 ? SIM.home : -SIM.home) * homeEdge(m); A.poss++;
-  m.t.forEach(t => { const d = SIM.drain * [0.82, 1, 1.32][t.tac[1]]; for (const p of t.xi) if (p) p.en = Math.max(20, p.en - (p.leg ? d * DESK.legTired : d)); t.tac.forEach((v, k) => { t.use[k][v]++; }); });
+  m.t.forEach(t => { const d = SIM.drain * [0.82, 1, 1.32][t.tac[1]] * (t.fit || 1); for (const p of t.xi) if (p) p.en = Math.max(20, p.en - (p.leg ? d * DESK.legTired : d)); t.tac.forEach((v, k) => { t.use[k][v]++; }); });
   const happened = incidents(m, o); if (happened) return happened;
   if (!A.xi[m.p]) m.p = holder(m, m.s, z);
   const diff = [A.l.d - B.l.a, A.l.m - B.l.m, A.l.a - B.l.d][z] + home;
@@ -221,7 +221,7 @@ function closeRound(g, mine) { // mine: tu partido ya terminado; los demás se s
   g.res.push(res); g.round++; g.news = [];
   g.clubs.forEach((c, i) => {
     for (const p of c.sq) { p.en = Math.round(p.en + (100 - p.en) * (played.has(p) ? SIM.rest : SIM.bench)); if (p.inj) p.inj--; if (p.sus) p.sus--; }
-    if (i === g.me) g.news = repairXI(c); else { if (g.round % 6 === 0) c.form = bestForm(c).f; c.xi = bestXI(c, c.form); }
+    if (i === g.me) g.news = [...trainWeek(g), ...repairXI(c)]; else { if (g.round % 6 === 0) c.form = bestForm(c).f; c.xi = bestXI(c, c.form); }
   });
   if (g.last) g.last.head = headline(g);
   if (g.round > 1) g.jobs = []; coachGame(g, g.last); // las ofertas para ti vencen al empezar a jugar
@@ -264,6 +264,6 @@ function dtLoad(n = dtSlot()) { // null si no hay carrera o está dañada
   try {
     const g = JSON.parse(localStorage.getItem(dtKey(n))); if (!g || g.v !== 1) return null;
     const names = CLUB_REGIONS[g.lg].teams.map(t => t.name), ok = g.clubs.length % 2 === 0 && g.clubs.every(c => names.includes(c.name) && FORMS[c.form] && c.xi.length === 11 && c.sq.length > 13 && c.xi.every(id => id === null || byId(c, id)) && c.tac.every(v => v >= 0 && v < 3))
-      && g.clubs[g.me] && g.res.length === g.round && g.fix.every(d => d.every(f => f.every(i => g.clubs[i]))); table(g); if (g.mk && g.mk.sum) g.mk.sum = { ...newBook(), ...g.mk.sum }; if (ok && !marketOk(g)) { marketInit(g); g.news = ['YA PUEDES COMPRAR Y VENDER: ENTRA AL MERCADO', ...(g.news || [])]; } if (ok && !clubOk(g)) clubInit(g); if (ok && !cupOk(g)) newCup(g); if (ok && !coachOk(g)) newCoach(g); if (ok) { boardFix(g); rivalFix(g); } return ok ? g : null;
+      && g.clubs[g.me] && g.res.length === g.round && g.fix.every(d => d.every(f => f.every(i => g.clubs[i]))); table(g); if (g.mk && g.mk.sum) g.mk.sum = { ...newBook(), ...g.mk.sum }; if (ok && !marketOk(g)) { marketInit(g); g.news = ['YA PUEDES COMPRAR Y VENDER: ENTRA AL MERCADO', ...(g.news || [])]; } if (ok && !clubOk(g)) clubInit(g); if (ok && !cupOk(g)) newCup(g); if (ok && !coachOk(g)) newCoach(g); if (ok) { boardFix(g); rivalFix(g); trainFix(g); } return ok ? g : null;
   } catch (_) { return null; }
 }

@@ -1,16 +1,16 @@
 'use strict';
 /* Service worker de ROSCA: guarda el juego para que abra sin conexion una vez instalado.
    Al cambiar archivos, sube VER (y el ?v= de index.html) para que se recache todo. */
-const VER = 'rosca-v66';
+const VER = 'rosca-v67';
 // Mismos archivos (y versiones) que carga index.html, para que la cache sea exacta
-const V = 66;
+const V = 67;
 const ASSETS = [
   './', './index.html', './manifest.json',
   './icon-192.png', './icon-512.png', './icon-maskable.png',
   'players.js', 'teams.js', 'ligas.js', 'clubs.js', 'weather.js', 'story.js', 'squad.js',
   'save.js', 'modes.js', 'keeper.js', 'red.js', 'dt.js', 'mercado.js', 'exterior.js',
   'club.js', 'copa.js', 'despacho.js', 'directiva.js', 'rivales.js', 'carreras.js',
-  'dtred.js', 'estadio.js', 'dtui.js', 'game.js',
+  'dtred.js', 'estadio.js', 'dtui.js', 'app.js', 'game.js',
 ].map(p => p.endsWith('.js') ? `${p}?v=${V}` : p);
 
 self.addEventListener('install', e => {

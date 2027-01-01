@@ -254,6 +254,7 @@ function finish() {
     if (r.type === 'out') { title = '¡FUERA!'; sub = r.z > GOAL_H ? 'SE FUE ALTO' : driftText(sc, r.t) || 'SE FUE ANCHO'; }
     sfx.groan();
   }
+  buzzShot();
   S.land = { ...b }; // estado del balón al llegar, para la repetición
   S.msg = { title, sub, col, kmh: Math.round(sc.D / sh.T * 3.6 * 1.15) };
   setMode('after');
@@ -281,7 +282,7 @@ function update(dt) {
   if (S.mode === 'aim' && S.banner > 0) S.banner -= dt;
   if (gkOn() && S.mode !== 'fly' && S.mode !== 'over') updateGloves(dt);
   if (S.mode === 'aim' && S.turn === 'riv' && !isNet() && S.pt > (gkOn() ? (isGk() && S.shots === 0 ? 3.4 : 1.7) : 0.8)) { if (gkOn()) gkShoot(); else rivalShoot(); }
-  else if (S.mode === 'run' && S.pt > 0.42) { sfx.kick(); S.ft = 0; setMode('fly'); }
+  else if (S.mode === 'run' && S.pt > 0.42) { sfx.kick(); if (S.turn === 'me') buzz('kick'); S.ft = 0; setMode('fly'); }
   else if (S.mode === 'fly') {
     const slow = S.res.type !== 'wall' && S.shot.T - S.ft < 0.2 ? 0.4 : 1; // cámara lenta al llegar
     S.ft += dt * slow; if (gkOn()) updateGloves(dt * slow);
@@ -604,5 +605,5 @@ addEventListener('resize', resize);
 // ---------- Arranque ----------
 nextKick(); setMode('title'); resize();
 let last = performance.now();
-function frame(now) { const dt = clamp((now - last) / 1000, 0, 0.033); last = now; update(dt); draw(); requestAnimationFrame(frame); }
+function frame(now) { const dt = clamp((now - last) / 1000, 0, 0.033); last = now; update(dt); draw(); drawLeave(); requestAnimationFrame(frame); }
 requestAnimationFrame(frame);

@@ -19,6 +19,8 @@ permissions:
 jobs:
   apk:
     runs-on: ubuntu-latest
+    env:
+      FIRMA: ${{ secrets.ROSCA_KEYSTORE != '' }}
     steps:
       - uses: actions/checkout@v4
 
@@ -44,8 +46,26 @@ jobs:
           npm run build:www
           npx cap sync android
 
+      # Con la misma firma siempre, Android deja actualizar sin borrar las partidas.
+      # Gradle firma la APK debug con el debug.keystore de ANDROID_USER_HOME.
+      - name: Poner la firma fija
+        if: env.FIRMA == 'true'
+        env:
+          ROSCA_KEYSTORE: ${{ secrets.ROSCA_KEYSTORE }}
+        run: |
+          mkdir -p "$HOME/rosca-android"
+          echo "$ROSCA_KEYSTORE" | base64 -d > "$HOME/rosca-android/debug.keystore"
+          echo "ANDROID_USER_HOME=$HOME/rosca-android" >> "$GITHUB_ENV"
+
       - name: Compilar APK (debug)
         run: cd android && chmod +x gradlew && ./gradlew assembleDebug
+
+      - name: Comprobar la firma
+        if: env.FIRMA == 'true'
+        run: |
+          signer=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
+          "$signer" verify --print-certs android/app/build/outputs/apk/debug/app-debug.apk | tee /tmp/firma.txt
+          grep -qi 2e8575560da9e3500ffa065c35a7f493b68f8e8750d8859ba1dc24b2e88e2a31 /tmp/firma.txt
 
       - name: Renombrar APK
         run: cp android/app/build/outputs/apk/debug/app-debug.apk rosca.apk
@@ -58,7 +78,9 @@ jobs:
 
       # Publica el APK en una Release con enlace directo (sin login, sin zip),
       # ideal para descargar e instalar desde el telefono.
+      # Sin la firma fija no se publica: esa APK no se podria actualizar despues.
       - name: Publicar Release
+        if: env.FIRMA == 'true'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: apk

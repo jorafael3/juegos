@@ -168,7 +168,7 @@ function present(m, e, from) { // lo que se ve y se oye de una jugada ya resuelt
   const v = m.v, online = dt.g.net; v.acc = 0; v.from = from; v.ev = e; const far = Math.abs(flip(m, m.vis.s, m.vis).y - v.from.y); v.arc = far > 0.3 ? 14 : 3; v.dur = 0.4;
   if (!online && FOE.think.includes(m.tick)) m.help = true; // el rival hará sus cambios en la próxima pelota parada
   if (!e) return; if (['goal', 'save', 'post', 'out'].includes(e.k)) { v.dur = e.k === 'goal' ? 2.1 : 0.9; sfx.kick(); }
-  if (e.k === 'goal') { v.flash = 2; S.cheer = 2; if (e.s === m.mine) sfx.goal(); else sfx.groan(); } if (e.k === 'post') sfx.post(); if (e.k === 'save' && e.big) sfx.thud();
+  if (e.k === 'goal') { v.flash = 2; S.cheer = 2; if (e.s === m.mine) sfx.goal(); else sfx.groan(); buzz(e.s === m.mine ? 'goal' : 'against'); } if (e.k === 'post') sfx.post(); if (e.k === 'save' && e.big) sfx.thud();
   if (['yellow', 'red', 'injury', 'half', 'end'].includes(e.k)) { sfx.whistle(); v.dur = 1.1; }
   if (online) return;
   if (e.k === 'half' || ((e.k === 'injury' || e.k === 'red') && e.s === m.mine)) v.stop = true;
